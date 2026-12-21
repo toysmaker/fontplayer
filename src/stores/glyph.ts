@@ -67,12 +67,14 @@ export const useGlyphStore = defineStore('glyph', () => {
       return glyph.components || []
     }
     
+    // 先建 UUID -> 组件 的 Map，避免 orderedList.map 里对每个 uuid 线性查找（O(n²)）
+    const byUuid = new Map<string, IGlyphComponent>(glyph.components.map((c) => [c.uuid, c]))
     return glyph.orderedList.map((item: { type: string; uuid: string }) => {
       if (item.type === 'group') {
         // 如果是组，从 groups 中查找（暂时不支持组）
         return null
       }
-      return selectedItemByUUID(glyph.components, item.uuid)
+      return byUuid.get(item.uuid) || null
     }).filter((item): item is IGlyphComponent => item !== null)
   })
 

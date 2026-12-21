@@ -124,9 +124,12 @@ export abstract class BaseGlyphDragger {
   )
   
   private throttledGlyphDrag = throttle(
-    (dx: number, dy: number) => {
+    (dx: number, dy: number, snapSuppressed: boolean) => {
       const t0 = import.meta.env.DEV ? performance.now() : 0
-      this.handleGlyphDrag(dx, dy)
+      // 把 applySnapDelta 一并并入节流：此前它每 mousemove 都跑（吸附 refline 计算），
+      // 整体平移拖拽时是纯 JS 开销大头之一，与 handleGlyphDrag/onRender 一起按 16ms 节流
+      const { adjDx, adjDy } = this.applySnapDelta(dx, dy, true, snapSuppressed)
+      this.handleGlyphDrag(adjDx, adjDy)
       const t1 = import.meta.env.DEV ? performance.now() : 0
       this.config.onRender?.()
       const t2 = import.meta.env.DEV ? performance.now() : 0
@@ -733,13 +736,7 @@ export abstract class BaseGlyphDragger {
       (!this.draggingJoint || this.isDraggingFirstJoint)
 
     if (movingWholeComponent && this.glyphDragMovedBeyondTap) {
-      const { adjDx, adjDy } = this.applySnapDelta(
-        dx,
-        dy,
-        true,
-        this.pointerSnapSuppressed(e),
-      )
-      this.throttledGlyphDrag(adjDx, adjDy)
+      this.throttledGlyphDrag(dx, dy, this.pointerSnapSuppressed(e))
     } else if (this.draggingJoint && !this.isDraggingFirstJoint && this.context.glyph) {
       this.throttledJointDragStep(dx, dy, this.pointerSnapSuppressed(e))
     }

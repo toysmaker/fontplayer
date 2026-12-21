@@ -26,6 +26,22 @@ export function setGlyphScriptLookupExtras(glyphs: ICustomGlyph[] | null): void 
 }
 
 /**
+ * 脚本编译缓存：同一脚本源码只 new Function 编译一次。
+ * 大字符（7000+ 字形组件）在渲染、退出重算、列表预览里会反复编译同一段脚本，
+ * 用源码字符串做 key 是安全的（脚本内函数名 script_<uuid> 已包含在源码里）。
+ */
+const scriptFnCache = new Map<string, Function>()
+
+function compileScript(code: string): Function {
+  let fn = scriptFnCache.get(code)
+  if (!fn) {
+    fn = new Function(code)
+    scriptFnCache.set(code, fn)
+  }
+  return fn
+}
+
+/**
  * 获取脚本字符串
  */
 function getScript(glyph: ICustomGlyph, projectStore?: ReturnType<typeof useProjectStore>): string | null {
@@ -343,7 +359,7 @@ export function executeGlyphScript(
         // console.log(`Full script:`, script)
         
         try {
-          const fn = new Function(scriptCode)
+          const fn = compileScript(scriptCode)
           fn()
           if (import.meta.env.DEV && (targetGlyph.skeleton as any)?.type === 'glyphSkeleton') {
             if (import.meta.env.DEV) { console.log('[ScriptExecutor] glyphSkeleton script executed, reflines:', glyphInstance.getRefLines()?.length, 'joints:', glyphInstance.getJoints()?.length) }
@@ -380,7 +396,7 @@ export function executeGlyphScript(
       if (targetGlyph.glyph_script) {
         const keys = Object.keys(targetGlyph.glyph_script)
         for (let i = 0; i < keys.length; i++) {
-          const fn = new Function(targetGlyph.glyph_script[keys[i]])
+          const fn = compileScript(targetGlyph.glyph_script[keys[i]])
           fn()
         }
       }
@@ -389,7 +405,7 @@ export function executeGlyphScript(
       if (targetGlyph.param_script) {
         const keys = Object.keys(targetGlyph.param_script)
         for (let i = 0; i < keys.length; i++) {
-          const fn = new Function(targetGlyph.param_script[keys[i]])
+          const fn = compileScript(targetGlyph.param_script[keys[i]])
           fn()
         }
       }
@@ -410,7 +426,7 @@ export function executeGlyphScript(
               const keys = Object.keys(compGlyph.system_script)
               for (let i = 0; i < keys.length; i++) {
                 const script = compGlyph.system_script[keys[i]]
-                const fn = new Function(script)
+                const fn = compileScript(script)
                 fn()
               }
 
@@ -576,7 +592,7 @@ export function executeCharacterScript(
           `window.FP=${!!(window as any).FP}`
         )
       }
-      const fn = new Function(scriptCode)
+      const fn = compileScript(scriptCode)
       fn()
     } catch (scriptError) {
       console.error(

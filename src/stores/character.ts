@@ -96,6 +96,10 @@ export const useCharacterStore = defineStore('character', () => {
   const characterListVersion = ref(0)
   const lastUpdatedCharacterUUID = ref<string>('')
 
+  /** 进入编辑会话的代次计数：每次 setEditCharacterFileByUUID 自增，
+   * 退出编辑时 defer 的重算据此判断是否已被新一轮编辑取代（比 editingCharacterUUID 更可靠） */
+  const editSessionNonce = ref(0)
+
   // 剪贴板
   const clipBoard = reactive<{ value: Array<IComponent> }>({
     value: []
@@ -150,12 +154,14 @@ export const useCharacterStore = defineStore('character', () => {
       return characterFile.components || []
     }
     
+    // 先建 UUID -> 组件 的 Map，避免 orderedList.map 里对每个 uuid 线性查找（大字符 O(n²)）
+    const byUuid = new Map<string, IComponent>(characterFile.components.map((c) => [c.uuid, c]))
     const result = characterFile.orderedList.map((item: { type: string; uuid: string }) => {
       if (item.type === 'group') {
         // 如果是组，从 groups 中查找（暂时不支持组）
         return null
       }
-      const found = selectedItemByUUID(characterFile.components, item.uuid)
+      const found = byUuid.get(item.uuid) || null
       if (!found && import.meta.env.DEV) {
         console.warn('[CharacterStore] orderedListWithItemsForCurrentCharacterFile: component not found', {
           uuid: item.uuid,
@@ -246,10 +252,16 @@ export const useCharacterStore = defineStore('character', () => {
   function applyCharacterGlyphPlacementEditingMarks(components: IComponent[]) {
     clearCharacterGlyphPlacementEditingMarks()
     const ids = collectGlyphPlacementUUIDsRecursive(components)
-    for (const id of ids) {
+    // 大字符（字形组件数量远超实例池上限）时，只 markEditing 前 N 个，避免绕过 InstanceManager 的 LRU 上限、
+    // 导致实例池无界增长（7000+ 组件 = 7000+ 实例常驻）。
+    // 脚本执行期间的驱逐保护已由 executeGlyphScript 的 pinTemporaryFromLRUEviction 承担；
+    // 其余 placement 实例允许被 LRU 回收后按需重建（渲染时会按需重新 acquire + 重跑脚本）。
+    const MAX_MARK = 40
+    const toMark = ids.length > MAX_MARK ? ids.slice(0, MAX_MARK) : ids
+    for (const id of toMark) {
       instanceManager.markEditing(id)
     }
-    markedGlyphPlacementUUIDsForCharacterEdit.value = ids
+    markedGlyphPlacementUUIDsForCharacterEdit.value = toMark
   }
 
   // Actions
@@ -355,7 +367,10 @@ export const useCharacterStore = defineStore('character', () => {
     }
 
     ensureCharacterInfoGridSettings(editingCharacter.value)
-    
+
+    // 进入新编辑会话：自增代次（退出编辑时 defer 的重算据此判断是否已被新一轮编辑取代）
+    editSessionNonce.value++
+
     // 标记为正在编辑，触发实例化
     instanceManager.markEditing(uuid)
     // 获取或创建实例（延迟实例化）
@@ -832,6 +847,7 @@ export const useCharacterStore = defineStore('character', () => {
     enableMultiSelect,
     characterListVersion,
     lastUpdatedCharacterUUID,
+    editSessionNonce,
     
     // Getters
     editingCharacter,

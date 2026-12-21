@@ -739,6 +739,12 @@ const scheduleRender = () => {
     return
   }
 
+  // 非列表模式（已进入字符/字形编辑界面）时不调度预览渲染，
+  // 避免列表预览的重计算（脚本执行 + 布尔运算）与编辑器拖拽抢 CPU
+  if (editorStore.editStatus !== EditStatus.CharacterList) {
+    return
+  }
+
   const visible = visibleItems.value
   const newItems: string[] = []
 
@@ -760,7 +766,11 @@ const scheduleRender = () => {
 // 处理渲染队列
 const processRenderQueue = async () => {
   if (isRendering.value || renderQueue.value.length === 0) return
-  
+
+  // 进入编辑界面时暂停列表预览渲染，避免与编辑器拖拽抢 CPU；
+  // 回到列表时（下方 watch editStatus）会恢复继续渲染。
+  if (editorStore.editStatus !== EditStatus.CharacterList) return
+
   isRendering.value = true
   
   try {
@@ -774,6 +784,9 @@ const processRenderQueue = async () => {
     const maxBatch = 5 // 每批处理5个
     
     while (renderQueue.value.length > 0 && processed < maxBatch) {
+      // 进入编辑界面立即停止本批次，避免剩余 item 继续抢 CPU
+      if (editorStore.editStatus !== EditStatus.CharacterList) break
+
       const uuid = renderQueue.value.shift()!
       
       // 已滚出可视区：跳过渲染
@@ -832,12 +845,19 @@ const processRenderQueue = async () => {
   } finally {
     isRendering.value = false
     
-    // 如果队列中还有项目，继续处理
-    if (renderQueue.value.length > 0) {
+    // 如果队列中还有项目，且仍在列表模式下，继续处理（进入编辑界面则暂停）
+    if (renderQueue.value.length > 0 && editorStore.editStatus === EditStatus.CharacterList) {
       requestAnimationFrame(() => processRenderQueue())
     }
   }
 }
+
+// 回到字符列表时恢复被暂停的预览渲染
+watch(() => editorStore.editStatus, (status) => {
+  if (status === EditStatus.CharacterList && renderQueue.value.length > 0 && !isRendering.value) {
+    processRenderQueue()
+  }
+})
 </script>
 
 <style scoped>

@@ -977,6 +977,7 @@ onUnmounted(() => {
     // 被写回列表/IDB，列表预览与再次进入时的参数不一致。
     const ch = (characterStore as any).editingCharacter as ICharacterFileLite | null
     const exitingUUID = editingCharacterUUID
+    const exitingNonce = (characterStore as any).editSessionNonce as number
     // 同步释放字符实例与编辑标记（不能放进 scheduleIdle）：
     // 快速切换 A→B 时，idle 回调会被下方守卫跳过，导致 A 的 editing 标记与 Character 实例永久泄漏；
     // 且 InstanceManager.cleanupPool 会跳过所有 editing 实例，从而绕过 maxPoolSize=50 的 LRU 上限，池子只增不减。
@@ -992,8 +993,8 @@ onUnmounted(() => {
       }
     }
     scheduleIdle(() => {
-      // 空闲回调前用户已重新进入编辑，则跳过数据写回（字符实例已在上方同步释放）
-      if ((characterStore as any).editingCharacterUUID !== exitingUUID) return
+      // 用编辑会话代次判断是否已重新进入编辑（无论同字符还是不同字符），避免 defer 的重算在新一轮拖拽期间同步阻塞
+      if ((characterStore as any).editSessionNonce !== exitingNonce) return
       // 先执行字符脚本（生成字形组件），再执行字形脚本
       if (ch?.script) {
         executeCharacterScript(ch, ch.uuid)
