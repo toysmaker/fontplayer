@@ -72,3 +72,5 @@ scripts/generate-basechars.test.mts
 
 # 包管理器统一为 npm（lockfile 只保留 package-lock.json）
 pnpm-lock.yaml
+
+private

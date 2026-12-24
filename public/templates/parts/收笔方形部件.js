@@ -75,6 +75,7 @@ const getComponents = (skeleton) => {
   }
 
   pen.closePath()
+  pen.reversePath()
   return [pen]
 }
 

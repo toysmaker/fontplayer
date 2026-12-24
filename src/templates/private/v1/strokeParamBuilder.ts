@@ -70,14 +70,14 @@ export const SHI_YAN_COMMON_PARAM_DEFS: ShiYanCommonParamDef[] = [
       { value: 1, label: '圆角' },
     ],
   },
-  { name: '转角数值', type: ParameterType.Number, value: 1.5, min: 1, max: 2 },
+  { name: '转角数值', type: ParameterType.Number, value: 1.5, min: 0, max: 2 },
   {
     name: '收笔风格',
     type: ParameterType.Enum,
     value: 0,
     options: [{ value: 0, label: '无收笔样式' }],
   },
-  { name: '收笔数值', type: ParameterType.Number, value: 2, min: 1, max: 3 },
+  { name: '收笔数值', type: ParameterType.Number, value: 1, min: 0, max: 2 },
   {
     name: '运笔风格',
     type: ParameterType.Enum,
@@ -96,8 +96,8 @@ export const SHI_YAN_COMMON_PARAM_DEFS: ShiYanCommonParamDef[] = [
 /** 风格数值参数的默认值与范围（起笔数值/收笔数值/转角数值/方头数值/圆头数值） */
 export const SHI_YAN_VALUE_PARAM_DEFAULTS: Record<string, { value: number; min: number; max: number }> = {
   '起笔数值': { value: 1, min: 0, max: 2 },
-  '收笔数值': { value: 2, min: 1, max: 3 },
-  '转角数值': { value: 1.5, min: 1, max: 2 },
+  '收笔数值': { value: 1, min: 0, max: 2 },
+  '转角数值': { value: 1.5, min: 0, max: 2 },
   '方头数值': { value: 1.5, min: 1, max: 2 },
   '圆头数值': { value: 2, min: 1, max: 3 },
 }
@@ -151,6 +151,19 @@ export const SHI_YAN_STYLE_RULES: ShiYanStyleRule[] = [
       { value: 1, label: '水平方头' },
       { value: 2, label: '竖直方头' },
       { value: 3, label: '尖头' },
+    ],
+  },
+  {
+    key: '撇捺收笔厚重露锋',
+    paramName: '收笔风格',
+    glyphNames: ['撇', '捺', '竖捺', '竖撇', '横折折撇'],
+    mode: 'push',
+    options: [
+      { value: 6, label: '厚重露锋' },
+      { value: 7, label: '厚重露锋-圆切-上' },
+      { value: 8, label: '厚重露锋-圆切-下' },
+      { value: 9, label: '厚重露锋-斜切-上' },
+      { value: 10, label: '厚重露锋-斜切-下' },
     ],
   },
   {
@@ -252,6 +265,8 @@ export const SHI_YAN_STYLE_RULES: ShiYanStyleRule[] = [
       { value: 6, label: '圆切-圆弧装饰-下' },
       { value: 7, label: '圆切-棱角装饰-上' },
       { value: 8, label: '圆切-棱角装饰-下' },
+      { value: 9, label: '切角' },
+      { value: 10, label: '圆形' },
     ],
   },
   {
@@ -274,6 +289,17 @@ export const SHI_YAN_STYLE_RULES: ShiYanStyleRule[] = [
     ],
   },
   {
+    // [永久] 横/竖单独的转角风格：圆形（转角数值控制半径，0=字重一半，2=默认80）
+    key: '横竖转角圆形',
+    label: '转角风格',
+    paramName: '转角风格',
+    glyphNames: ['横', '竖'],
+    mode: 'push',
+    options: [
+      { value: 12, label: '圆形' },
+    ],
+  },
+  {
     key: '竖起笔',
     label: '竖起笔风格',
     paramName: '起笔风格',
@@ -288,6 +314,8 @@ export const SHI_YAN_STYLE_RULES: ShiYanStyleRule[] = [
       { value: 6, label: '圆切-圆弧装饰-右' },
       { value: 7, label: '圆切-棱角装饰-左' },
       { value: 8, label: '圆切-棱角装饰-右' },
+      { value: 9, label: '切角' },
+      { value: 10, label: '圆形' },
     ],
   },
   {
@@ -305,6 +333,8 @@ export const SHI_YAN_STYLE_RULES: ShiYanStyleRule[] = [
       { value: 6, label: '圆切-圆弧装饰-右' },
       { value: 7, label: '圆切-棱角装饰-左' },
       { value: 8, label: '圆切-棱角装饰-右' },
+      { value: 9, label: '切角' },
+      { value: 10, label: '圆形' },
     ],
   },
   {
@@ -323,6 +353,8 @@ export const SHI_YAN_STYLE_RULES: ShiYanStyleRule[] = [
       { value: 7, label: '圆切-圆弧装饰-下' },
       { value: 8, label: '圆切-棱角装饰-上' },
       { value: 9, label: '圆切-棱角装饰-下' },
+      { value: 10, label: '切角' },
+      { value: 11, label: '圆形' },
     ],
   },
   {
@@ -363,10 +395,26 @@ export const SHI_YAN_STYLE_RULES: ShiYanStyleRule[] = [
     key: '直角撇收笔',
     label: '撇收笔风格',
     paramName: '收笔风格',
-    glyphNames: ['直角撇', '横撇', '倒直角撇'],
+    glyphNames: ['直角撇', '倒直角撇'],
     mode: 'push',
     options: [
       { value: 2, label: '圆切-上' },
+      { value: 3, label: '圆切-下' },
+      { value: 4, label: '斜切-上' },
+      { value: 5, label: '斜切-下' },
+      { value: 6, label: '厚重露锋' },
+      { value: 7, label: '厚重露锋-圆切-上' },
+      { value: 8, label: '厚重露锋-圆切-下' },
+      { value: 9, label: '厚重露锋-斜切-上' },
+      { value: 10, label: '厚重露锋-斜切-下' },
+    ],
+  },
+  {
+    key: '横撇收笔露锋',
+    paramName: '收笔风格',
+    glyphNames: ['横撇'],
+    mode: 'push',
+    options: [
       { value: 3, label: '圆切-下' },
       { value: 4, label: '斜切-上' },
       { value: 5, label: '斜切-下' },
@@ -431,6 +479,13 @@ export const SHI_YAN_STYLE_RULES: ShiYanStyleRule[] = [
     ],
   },
   {
+    key: '钩燕尾收笔',
+    paramName: '收笔风格',
+    glyphNames: ['竖钩', '竖折折钩', '横折钩', '横折折弯钩', '弯钩', '横撇弯钩'],
+    mode: 'push',
+    options: [{ value: 1, label: '燕尾收笔' }],
+  },
+  {
     key: '钩收笔',
     label: '钩收笔风格',
     paramName: '收笔风格',
@@ -462,10 +517,37 @@ export const SHI_YAN_STYLE_RULES: ShiYanStyleRule[] = [
     paramName: '收笔风格',
     glyphNames: ['横折钩', '可倾斜横折钩', '竖折折钩', '横折折弯钩', '竖钩', '竖挑'],
     mode: 'push',
-    // 横折钩脚本 end_style_type === 6
-    options: [{ value: 6, label: '弯笔收笔' }],
+    // 横折钩脚本 end_style_type === 6 为弯笔收笔；7~11 为弯笔收笔 + 厚重露锋系列
+    options: [
+      { value: 6, label: '弯笔收笔' },
+      { value: 7, label: '厚重露锋' },
+      { value: 8, label: '厚重露锋-圆切-上' },
+      { value: 9, label: '厚重露锋-圆切-下' },
+      { value: 10, label: '厚重露锋-斜切-上' },
+      { value: 11, label: '厚重露锋-斜切-下' },
+    ],
   },
 ]
+
+/**
+ * 按笔画名覆盖「通用样式参数」的默认值，使其与工程内现有字形样式一致。
+ * 这些差异只影响导入模板时的初始样式（收笔钩、平捺弯笔起笔等），
+ * 选项列表已由 SHI_YAN_STYLE_RULES 提供，这里只纠正初始 value。
+ */
+export const SHI_YAN_STROKE_STYLE_DEFAULT_OVERRIDES: Record<string, Record<string, number>> = {
+  // 平捺默认用弯笔起笔
+  平捺: { 起笔风格: 1 },
+  // 钩类：竖钩/竖折折钩/横折钩/横折折弯钩/可倾斜横折钩/竖挑 → 弯笔收笔(6)
+  竖钩: { 收笔风格: 6 },
+  竖折折钩: { 收笔风格: 6 },
+  横折钩: { 收笔风格: 6 },
+  横折折弯钩: { 收笔风格: 6 },
+  可倾斜横折钩: { 收笔风格: 6 },
+  竖挑: { 收笔风格: 6, 收笔数值: 1.83 },
+  // 弯钩类：竖弯钩/横弯钩 → 燕尾收笔(1)
+  竖弯钩: { 收笔风格: 1 },
+  横弯钩: { 收笔风格: 1 },
+}
 
 /** 向 options 中按 value 去重追加条目 */
 function pushOptionsIfNew(
@@ -684,11 +766,34 @@ export function buildShiYanStrokeParameters(stroke: ShiYanStroke): IParameter[] 
     max: 2,
   })
 
-  // 统一调整字重初始值 / 上限
+  // 统一调整字重初始值（上限保留 strokes.ts 定义：横/竖为 100，其余为 200）
   const 字重 = parameters.find(p => p.name === '字重')
   if (字重) {
     字重.value = 100
-    字重.max = 200
+  }
+
+  // 简版笔画（倒直角撇/竖撇/可倾斜竖/可倾斜横）的特殊范围：弯曲程度 0~3、字重比率 0~1
+  if (['倒直角撇', '竖撇', '可倾斜竖', '可倾斜横'].includes(name)) {
+    const 弯曲程度 = parameters.find(p => p.name === '弯曲程度')
+    if (弯曲程度) {
+      弯曲程度.value = 0
+      弯曲程度.min = 0
+      弯曲程度.max = 3
+    }
+    const 字重比率 = parameters.find(p => p.name === '字重比率')
+    if (字重比率) {
+      字重比率.min = 0
+      字重比率.max = 1
+    }
+  }
+
+  // 按笔画名覆盖通用样式参数默认值（对齐工程内现有字形样式）
+  const styleOverrides = SHI_YAN_STROKE_STYLE_DEFAULT_OVERRIDES[name]
+  if (styleOverrides) {
+    for (const [paramName, value] of Object.entries(styleOverrides)) {
+      const p = parameters.find(pp => pp.name === paramName)
+      if (p) p.value = value
+    }
   }
 
   return parameters

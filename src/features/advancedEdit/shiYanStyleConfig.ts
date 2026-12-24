@@ -118,33 +118,91 @@ export const SHI_YAN_STYLE_ITEMS: StyleItem[] = [
   },
   {
     label: '钩收笔风格',
-    paramName: ruleOf('钩收笔').paramName,
-    glyphNames: ruleOf('钩收笔').glyphNames,
-    options: [DEFAULT_OPTION, ...ruleOf('钩收笔').options],
+    paramName: '收笔风格',
+    glyphNames: [
+      '竖钩', '弯钩', '竖弯钩', '竖折折钩', '横折钩', '可倾斜横折钩',
+      '横弯钩', '横折弯钩', '横撇弯钩', '横折折弯钩',
+    ],
+    options: [
+      { value: 0, label: '默认' },
+      { value: 1, label: '燕尾收笔' },
+      { value: 2, label: '直捺收笔' },
+      { value: 3, label: '圆切' },
+      { value: 4, label: '斜切' },
+      { value: 5, label: '圆切露锋' },
+      { value: 6, label: '弯笔收笔' },
+      { value: 7, label: '厚重露锋' },
+      { value: 8, label: '厚重露锋-圆切-上' },
+      { value: 9, label: '厚重露锋-圆切-下' },
+      { value: 10, label: '厚重露锋-斜切-上' },
+      { value: 11, label: '厚重露锋-斜切-下' },
+    ],
   },
   {
-    label: '撇起笔风格',
-    paramName: ruleOf('直角撇起笔').paramName,
-    glyphNames: ruleOf('直角撇起笔').glyphNames,
+    label: '横钩收笔风格',
+    paramName: '收笔风格',
+    glyphNames: ['横钩'],
+    options: [
+      { value: 0, label: '左单圆角收笔' },
+      { value: 1, label: '右单圆角收笔' },
+    ],
+  },
+  {
+    label: '竖挑收笔风格',
+    paramName: '收笔风格',
+    glyphNames: ['竖挑'],
+    options: [
+      { value: 0, label: '单圆角收笔' },
+      { value: 1, label: '方头收笔' },
+      { value: 6, label: '弯笔收笔' },
+      { value: 7, label: '厚重露锋' },
+      { value: 8, label: '厚重露锋-圆切-上' },
+      { value: 9, label: '厚重露锋-圆切-下' },
+      { value: 10, label: '厚重露锋-斜切-上' },
+      { value: 11, label: '厚重露锋-斜切-下' },
+    ],
+  },
+  {
+    label: '直角撇起笔风格',
+    paramName: '起笔风格',
+    glyphNames: ['直角撇'],
     options: [DEFAULT_OPTION, ...ruleOf('直角撇捺起笔尖头').options, ...ruleOf('直角撇起笔').options],
   },
   {
-    label: '撇收笔风格',
-    paramName: ruleOf('直角撇收笔').paramName,
-    glyphNames: ruleOf('直角撇收笔').glyphNames,
+    label: '倒直角撇起笔风格',
+    paramName: '起笔风格',
+    glyphNames: ['倒直角撇'],
+    options: [DEFAULT_OPTION, ...ruleOf('直角撇捺起笔尖头').options, ...ruleOf('直角撇起笔').options, ...ruleOf('倒直角撇厚重露锋').options],
+  },
+  {
+    label: '直角撇收笔风格',
+    paramName: '收笔风格',
+    glyphNames: ['直角撇'],
     options: [DEFAULT_OPTION, ...ruleOf('直角撇捺收笔尖头').options, ...ruleOf('直角撇收笔').options],
   },
   {
-    label: '捺起笔风格',
+    label: '倒直角撇收笔风格',
+    paramName: '收笔风格',
+    glyphNames: ['倒直角撇'],
+    options: [DEFAULT_OPTION, ...ruleOf('直角撇捺收笔尖头').options, ...ruleOf('直角撇收笔').options],
+  },
+  {
+    label: '直角捺起笔风格',
     paramName: ruleOf('直角捺起笔').paramName,
     glyphNames: ruleOf('直角捺起笔').glyphNames,
     options: [DEFAULT_OPTION, ...ruleOf('直角撇捺起笔尖头').options, ...ruleOf('直角捺起笔').options],
   },
   {
-    label: '捺收笔风格',
+    label: '直角捺收笔风格',
     paramName: ruleOf('直角捺收笔').paramName,
     glyphNames: ruleOf('直角捺收笔').glyphNames,
     options: [DEFAULT_OPTION, ...ruleOf('直角撇捺收笔尖头').options, ...ruleOf('直角捺收笔').options],
+  },
+  {
+    label: '撇捺收笔风格',
+    paramName: ruleOf('撇捺收笔厚重露锋').paramName,
+    glyphNames: ruleOf('撇捺收笔厚重露锋').glyphNames,
+    options: [DEFAULT_OPTION, ...ruleOf('撇捺收笔厚重露锋').options],
   },
   {
     label: '单圆角部件方头样式',
@@ -158,18 +216,17 @@ export const SHI_YAN_STYLE_ITEMS: StyleItem[] = [
     glyphNames: ruleOf('单圆角部件圆头样式').glyphNames,
     options: [...ruleOf('单圆角部件圆头样式').options],
   },
-  // 新增：横折钩 / 可倾斜横折钩 的弯笔收笔（脚本 end_style_type === 6）
-  {
-    label: '钩弯笔收笔风格',
-    paramName: ruleOf('横折钩弯笔收笔').paramName,
-    glyphNames: ruleOf('横折钩弯笔收笔').glyphNames,
-    options: [DEFAULT_OPTION, ...ruleOf('横折钩弯笔收笔').options],
-  },
 ]
 
 /** 风格参数名 → 对应数值参数名 */
 export function getValueParamName(styleParamName: string): string {
   return styleParamName.replace('风格', '数值').replace('样式', '数值')
+}
+
+/** 获取通道中「圆形」选项的 value（起笔圆形=10、横收笔圆形=11 等），用于判断是否触发起收笔圆形 */
+export function getCircleStyleValue(item: StyleItem): number | null {
+  const opt = item.options.find((o) => o.label === '圆形')
+  return opt ? opt.value : null
 }
 
 /** 数值参数的默认值及范围（来自共享规则表 private/v1/strokeParamBuilder） */
@@ -223,6 +280,20 @@ export function applyStyleToGlyphParameter(
 
   for (const param of params) {
     if (param.name !== paramName) continue
+
+    // 限值逻辑：字形参数自带 options 且不包含目标值 → 跳过（对没有该风格的笔画不做修改）
+    const paramOptions = (param as unknown as { options?: Array<{ value: number }> }).options
+    if (Array.isArray(paramOptions) && paramOptions.length > 0) {
+      const hasValue = paramOptions.some((o) => o.value === newValue)
+      if (!hasValue) {
+        if (import.meta.env.DEV) {
+          console.log(
+            `[ShiYanStyle] SKIP glyph="${glyph.name}" param="${paramName}" value=${newValue}: 该字形无此风格选项`,
+          )
+        }
+        return false
+      }
+    }
 
     const context: StyleRuleContext = {
       characterIndex,

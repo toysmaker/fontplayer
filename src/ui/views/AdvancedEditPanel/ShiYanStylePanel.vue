@@ -10,7 +10,7 @@ import {
   NSlider,
 } from 'naive-ui'
 import { useAdvancedEditStore } from '@/stores/advancedEdit'
-import { getValueParamName, VALUE_PARAM_DEFAULTS } from '@/features/advancedEdit/shiYanStyleConfig'
+import { getValueParamName, getCircleStyleValue, VALUE_PARAM_DEFAULTS } from '@/features/advancedEdit/shiYanStyleConfig'
 import { createDebouncedHandler } from '@/utils/debounce-click'
 import CharacterZoomPreview from './CharacterZoomPreview.vue'
 import { useI18n } from 'vue-i18n'
@@ -18,7 +18,7 @@ import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 
 const advancedEdit = useAdvancedEditStore()
-const { shiYanStyleItems, shiYanStyleSelections, shiYanStyleNumericValues, sampleCharactersList,
+const { shiYanStyleItems, shiYanStyleSelections, shiYanStyleNumericValues, shiYanCircleRadiusValues, sampleCharactersList,
   strokeStyleTagSelected, strokeStyleTagOptions } =
   storeToRefs(advancedEdit)
 const zoomedIndex = ref<number | null>(null)
@@ -112,6 +112,14 @@ function getNumericConfig(itemLabel: string) {
     max: def?.max ?? 2,
     step: (def?.max ?? 2) <= 10 ? 0.01 : 1,
   }
+}
+
+/** 当前通道是否选中了「圆形」起收笔（用于显示圆形半径 slider） */
+function isCircleSelected(itemLabel: string) {
+  const item = shiYanStyleItems.value.find((i) => i.label === itemLabel)
+  if (!item) return false
+  const circleValue = getCircleStyleValue(item)
+  return circleValue !== null && shiYanStyleSelections.value[itemLabel] === circleValue
 }
 </script>
 
@@ -222,6 +230,38 @@ function getNumericConfig(itemLabel: string) {
                     @update:value="
                       (val: number) => {
                         shiYanStyleNumericValues[item.label] = val
+                        handleNumericValueChange()
+                      }
+                    "
+                  />
+                </div>
+                <div v-if="isCircleSelected(item.label)" class="circle-radius-row">
+                  <div class="style-item-label">{{ t('panels.globalAdvancedEdit.circleRadius') }}</div>
+                  <n-input-number
+                    :value="shiYanCircleRadiusValues[item.label] ?? 2"
+                    :min="0"
+                    :max="2"
+                    :step="0.01"
+                    size="small"
+                    class="numeric-input"
+                    @update:value="
+                      (val: number | null) => {
+                        if (val != null) {
+                          shiYanCircleRadiusValues[item.label] = val
+                          handleNumericValueChange()
+                        }
+                      }
+                    "
+                  />
+                  <n-slider
+                    :value="shiYanCircleRadiusValues[item.label] ?? 2"
+                    :min="0"
+                    :max="2"
+                    :step="0.01"
+                    class="numeric-slider"
+                    @update:value="
+                      (val: number) => {
+                        shiYanCircleRadiusValues[item.label] = val
                         handleNumericValueChange()
                       }
                     "
@@ -351,6 +391,15 @@ function getNumericConfig(itemLabel: string) {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+.circle-radius-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+  padding: 6px;
+  border-radius: 4px;
+  background-color: var(--dark-3);
 }
 .numeric-input {
   width: 100%;

@@ -101,7 +101,7 @@ const strokes = [
         name: '弯曲度',
         default: 150,
         min: 0,
-        max: 500,
+        max: 1000,
       },
       {
         name: '字重',
@@ -153,13 +153,13 @@ const strokes = [
     params: [
       {
         name: '水平延伸',
-        default: 300,
+        default: 100,
         min: 0,
         max: 1000,
       },
       {
         name: '竖直延伸',
-        default: 300,
+        default: 150,
         min: 0,
         max: 1000,
       },
@@ -467,7 +467,7 @@ const strokes = [
       },
       {
         name: '钩-水平延伸',
-        default: 130,
+        default: 100,
         min: 0,
         max: 300,
       },
@@ -504,9 +504,9 @@ const strokes = [
       },
       {
         name: '钩-竖直延伸',
-        default: 130,
+        default: 100,
         min: 0,
-        max: 300,
+        max: 1000,
       },
       {
         name: '字重',
@@ -541,7 +541,7 @@ const strokes = [
       },
       {
         name: '钩-竖直延伸',
-        default: 130,
+        default: 80,
         min: 0,
         max: 200,
       },
@@ -579,7 +579,7 @@ const strokes = [
       },
       {
         name: '钩-水平延伸',
-        default: 130,
+        default: 80,
         min: 0,
         max: 300,
       },
@@ -622,7 +622,7 @@ const strokes = [
       },
       {
         name: '钩-水平延伸',
-        default: 130,
+        default: 80,
         min: 0,
         max: 300,
       },
@@ -708,7 +708,7 @@ const strokes = [
       },
       {
         name: '弯-水平延伸',
-        default: 200,
+        default: 100,
         min: 0,
         max: 1000,
       },
@@ -720,7 +720,7 @@ const strokes = [
       },
       {
         name: '钩-竖直延伸',
-        default: 130,
+        default: 60,
         min: 0,
         max: 300,
       },
@@ -880,7 +880,7 @@ const strokes = [
       },
       {
         name: '钩-水平延伸',
-        default: 130,
+        default: 80,
         min: 0,
         max: 300,
       },

@@ -77,6 +77,7 @@ const getComponents = (skeleton) => {
   pen.quadraticBezierTo(leftBend.x, leftBend.y, tl.x, tl.y)
 
   pen.closePath()
+  pen.reversePath()
   return [pen]
 }
 

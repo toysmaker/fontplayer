@@ -204,6 +204,7 @@ const getComponents = (skeleton) => {
   // 下部水平直线 br → bl
   pen.lineTo(bl.x, bl.y)
   pen.closePath()
+  pen.reversePath()
   return [pen]
 }
 

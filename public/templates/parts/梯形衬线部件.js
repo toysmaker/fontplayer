@@ -277,6 +277,7 @@ const getComponents = (skeleton) => {
   // 底边 br → bl
   pen.lineTo(bl.x, bl.y)
   pen.closePath()
+  pen.reversePath()
   return [pen]
 }
 

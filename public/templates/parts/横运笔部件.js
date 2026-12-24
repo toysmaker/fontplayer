@@ -95,6 +95,7 @@ const getComponents = (skeleton) => {
   pen.lineTo(TS.x, TS.y)
 
   pen.closePath()
+  pen.reversePath()
   return [pen]
 }
 

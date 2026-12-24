@@ -369,66 +369,43 @@ void (async () => {
   }
 })()
 
-// ---- 全局修复 WKWebView 双击问题（macOS Tauri） ----
-// 根因：WKWebView 在 mousedown 后触发 input blur，导致后续 click 事件丢失，
-// 表现为「input 未失焦时按钮/标签页要点两次才生效」。
-// 修复：capture 阶段检测 input 聚焦时按下任意可交互元素（按钮/标签页/复选/开关/
-// 单选/选项/链接），在 pointerup/mouseup 之后延迟一个宏任务检查 click 是否真的到达：
-// - click 被 blur 吞掉（WKWebView）→ 补发一次 click；
-// - click 正常到达（web 端等正常环境）→ 不补发，避免双击。
-// 关键：pointerup/mouseup 在部分 WKWebView 里也会间歇性被 blur 吞掉，因此
-// 额外加一个从 mousedown 起的兜底定时器，保证即使 pointerup/mouseup 被吞也能补发。
-// 统一覆盖所有按钮与 naive-ui 控件，无需逐处加 @pointerup。
-// 注意：naive-ui 的 tab 元素 class 是 n-tabs-tab（.n-tab 匹配不到任何元素）
-const WK_CLICK_RESCUE_INTERACTIVE_SELECTOR =
+// ---- 全局修复 WKWebView 双击问题（仅 macOS Tauri） ----
+// 根因：WKWebView 在 input 聚焦时点按钮，mousedown 的「默认焦点转移」会吞掉
+// 后续 click，表现为「input 未失焦时按钮/标签页要点两次才生效」。
+// 修复：capture 阶段命中「input 聚焦 + 点击可交互元素」时——
+//   1. e.preventDefault() 阻止 WebKit 的默认焦点转移（正是它吞掉了 click）；
+//   2. 手动 blur() 让 naive-ui 的 n-input-number 等在 blur 回调里把值写回 v-model。
+// preventDefault 不会阻止 click 本身，因此按钮 click 会确定性地第一次就触发，
+// 不再依赖「click 补发 + 兜底定时器 + 每按钮 @pointerup」那一整套。
+// 该问题仅存在于 macOS 的 WKWebView（Windows=WebView2/Chromium、纯浏览器均无此行为），
+// 故按平台门控，避免对 Windows 产生任何副作用。
+// 注意：naive-ui 的 tab 元素 class 是 n-tabs-tab（.n-tab 匹配不到任何元素）。
+const WK_WEBVIEW_FIX_INTERACTIVE_SELECTOR =
   'button, a, .n-button, .n-tabs-tab, .n-base-close, .n-base-select-option, .n-checkbox, .n-radio, .n-switch, .n-input-number'
-document.addEventListener('mousedown', (e) => {
-  if (e.button !== 0) return
-  const el = e.target as HTMLElement | null
-  if (!el?.closest) return
-  const tag = el.tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-  const interactive = el.closest(WK_CLICK_RESCUE_INTERACTIVE_SELECTOR) as HTMLElement | null
-  if (!interactive) return
-  const activeEl = document.activeElement as HTMLElement | null
-  if (!activeEl || (activeEl.tagName !== 'INPUT' && activeEl.tagName !== 'TEXTAREA')) return
+const IS_MAC_WKWEBVIEW =
+  isTauri() && typeof navigator !== 'undefined' && /Macintosh|Mac OS X/i.test(navigator.userAgent)
 
-  // 关键修复：在 mousedown 阶段同步 blur 掉聚焦的 input。
-  // WKWebView 的 click 丢失根因是「mousedown 后 input 失焦」把后续 click 吞掉；
-  // 这里抢在浏览器默认失焦之前主动 blur，让后续 mouseup/click 正常派发，
-  // 这样「关闭按钮等无 @pointerup、只靠全局修复」的控件也能在第一次点击就生效，
-  // 而不是依赖 pointerup 再去补发。
-  activeEl.blur()
+if (IS_MAC_WKWEBVIEW) {
+  document.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return
+    const el = e.target as HTMLElement | null
+    if (!el?.closest) return
+    const tag = el.tagName
+    // 点的是输入框本身，或当前没有 input 聚焦 → 不干预
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+    const active = document.activeElement as HTMLElement | null
+    if (!active || (active.tagName !== 'INPUT' && active.tagName !== 'TEXTAREA')) return
+    const interactive = el.closest(WK_WEBVIEW_FIX_INTERACTIVE_SELECTOR) as HTMLElement | null
+    if (!interactive) return
 
-  let clicked = false
-  let done = false
-  let fallbackTimer: number | null = null
-  const markClicked = () => { clicked = true }
-  const finish = () => {
-    if (done) return
-    done = true
-    document.removeEventListener('pointerup', finish, { capture: true })
-    document.removeEventListener('mouseup', finish, { capture: true })
-    if (fallbackTimer !== null) clearTimeout(fallbackTimer)
-    // click 若未被吞会在 mouseup 之后立刻派发；延迟一个宏任务再判断，
-    // 避免正常环境下补发造成双重触发
-    setTimeout(() => {
-      interactive.removeEventListener('click', markClicked, { capture: true })
-      if (!clicked) {
-        if (import.meta.env.DEV) {
-          console.log('[WKClickRescue] click lost, redispatch on:', interactive.tagName, interactive.className)
-        }
-        interactive.click()
-      }
-    }, 0)
-  }
-  // pointerup/mouseup 正常触发 → finish 立即检查；
-  // 若它们也被 blur 吞掉（部分 WKWebView 间歇出现）→ 用 mousedown 起的兜底定时器补发
-  fallbackTimer = window.setTimeout(finish, 50)
-  interactive.addEventListener('click', markClicked, { capture: true, once: true })
-  document.addEventListener('pointerup', finish, { capture: true, once: true })
-  document.addEventListener('mouseup', finish, { capture: true, once: true })
-}, true)
+    if (import.meta.env.DEV) {
+      console.log('[WKWebViewFix] preventDefault + blur on:', interactive.tagName, interactive.className)
+    }
+    // 阻止默认焦点转移（吞 click 的元凶），再手动 blur 提交 input 值
+    e.preventDefault()
+    active.blur()
+  }, true)
+}
 
 // ---- 心跳保活：防止长期最小化后被 macOS 标记为空闲挂起 Web 进程 ----
 setInterval(() => { void Date.now() }, 600_000) // 每10分钟一次心跳，防止 Web 进程被 macOS 标记为空闲

@@ -47,6 +47,9 @@ export interface ShiYanRuleExtra {
 /** 横起笔组件中表示起点关节的命名模式（按优先级排列） */
 const HENG_START_JOINT_PATTERNS = ['heng1_start', 'heng_start', 'start']
 
+/** 收笔组件中表示终点关节的命名模式（按优先级排列） */
+const END_JOINT_PATTERNS = ['heng_end', 'zhe_end', 'gou_end', 'pie_end', 'na_end', 'shu_end', 'tiao_end', 'wan_end', 'end']
+
 /** 判定辅助线为纵向（垂直）的 x 坐标差阈值 */
 const VERTICAL_DX_THRESHOLD = 5
 
@@ -62,6 +65,19 @@ function findHengStartJoint(
   joints: Map<string, { x: number; y: number }>,
 ): { x: number; y: number } | null {
   for (const pattern of HENG_START_JOINT_PATTERNS) {
+    const pos = joints.get(pattern)
+    if (pos) return pos
+  }
+  return null
+}
+
+/**
+ * 在组件的关节中按优先级查找收笔终点关节
+ */
+function findEndJoint(
+  joints: Map<string, { x: number; y: number }>,
+): { x: number; y: number } | null {
+  for (const pattern of END_JOINT_PATTERNS) {
     const pos = joints.get(pattern)
     if (pos) return pos
   }
@@ -187,11 +203,8 @@ export function collectCharacterJointData(char: ICharacterFileLite): ComponentJo
  * 4. 如果任一距离小于阈值，判定为"相连"，跳过风格修改
  */
 export const hengStartVerticalConnectionRule: StyleRule = {
-  name: '横起笔-纵向相连检查',
-  glyphNames: [
-    '横', '横钩', '横撇', '横撇弯钩', '横弯钩', '横折', '横折2',
-    '横折钩', '横折弯', '横折弯钩', '横折折撇', '横折折弯钩', '二横折',
-  ],
+  name: '起笔-相连检查',
+  glyphNames: [],
   paramName: '起笔风格',
 
   shouldApply(context) {
@@ -239,7 +252,8 @@ export const hengStartVerticalConnectionRule: StyleRule = {
       if (compData.uuid === currentData.uuid) continue
 
       for (const refline of compData.reflines) {
-        if (!isVerticalRefLine(refline, compData.joints)) continue
+        // 跳过参考辅助线（ref），只检查实际笔画辅助线；不限方向、不限笔画类型
+        if (refline.type === 'ref') continue
 
         const s = compData.joints.get(refline.start)!
         const e = compData.joints.get(refline.end)!
@@ -272,6 +286,62 @@ export const hengStartVerticalConnectionRule: StyleRule = {
   },
 }
 
+// ========== 规则：收笔与其他笔画相连时保留原始值 ==========
+
+/**
+ * 检查收笔终点是否与其他笔画相连（横、竖、撇、捺、钩等）。
+ * 若相连，跳过收笔风格修改。
+ */
+export const endConnectionRule: StyleRule = {
+  name: '收笔-相连检查',
+  glyphNames: [],
+  paramName: '收笔风格',
+
+  shouldApply(context) {
+    const extra = context.extra as unknown as ShiYanRuleExtra | undefined
+    if (!extra?.allComponents?.length) return true
+
+    const threshold = extra.verticalThreshold ?? DEFAULT_DISTANCE_THRESHOLD
+    const currentData = extra.currentComponent
+    if (!currentData) return true
+
+    const endPoint = findEndJoint(currentData.joints)
+    if (!endPoint) return true
+
+    const absEnd = {
+      x: endPoint.x + currentData.position.x,
+      y: endPoint.y + currentData.position.y,
+    }
+
+    for (const compData of extra.allComponents) {
+      if (compData.uuid === currentData.uuid) continue
+
+      for (const refline of compData.reflines) {
+        // 跳过参考辅助线（ref），只检查实际笔画辅助线；不限方向、不限笔画类型
+        if (refline.type === 'ref') continue
+
+        const s = compData.joints.get(refline.start)!
+        const e = compData.joints.get(refline.end)!
+        const absS = { x: s.x + compData.position.x, y: s.y + compData.position.y }
+        const absE = { x: e.x + compData.position.x, y: e.y + compData.position.y }
+
+        const dist = pointToSegmentDistance(absEnd, absS, absE)
+        if (dist < threshold) {
+          if (import.meta.env.DEV) {
+            console.log(
+              `[ShiYanRules:endConnection] ${context.glyphName}: ` +
+              `BLOCKED (收笔连接 ${compData.glyphName}.${refline.name})`,
+            )
+          }
+          return false
+        }
+      }
+    }
+
+    return true
+  },
+}
+
 // ========== 规则注册 ==========
 
 /**
@@ -279,8 +349,12 @@ export const hengStartVerticalConnectionRule: StyleRule = {
  * 在模块加载时自动执行，确保规则在任何 store 操作前已就绪。
  */
 export function initShiYanRules(): void {
-  if (shiYanStyleRules.includes(hengStartVerticalConnectionRule)) return
-  shiYanStyleRules.push(hengStartVerticalConnectionRule)
+  if (!shiYanStyleRules.includes(hengStartVerticalConnectionRule)) {
+    shiYanStyleRules.push(hengStartVerticalConnectionRule)
+  }
+  if (!shiYanStyleRules.includes(endConnectionRule)) {
+    shiYanStyleRules.push(endConnectionRule)
+  }
 }
 
 // 模块加载时自动注册

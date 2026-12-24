@@ -477,6 +477,9 @@ const paperResultToPenComponent = (result: paper.PathItem): PenComponent | null 
 	const comp = new PenComponent()
 	comp.points = points
 	comp.isClosed = true
+	// paper.js unite() 会把结果归一化成顺时针（正面积），而主干笔画是逆时针（负面积）；
+	// 反转回逆时针，避免并集结果在渲染时被当作「内孔」而镂空
+	comp.reversePath()
 	// 清除计算缓存
 	comp.contour = []
 	comp.preview = []
@@ -512,6 +515,8 @@ const paperResultToPenComponents = (result: paper.PathItem): PenComponent[] => {
 			const comp = new PenComponent()
 			comp.points = points
 			comp.isClosed = true
+			// paper.js 布尔结果归一化成顺时针，反转回逆时针（与主干一致）
+			comp.reversePath()
 			comp.contour = []
 			comp.preview = []
 			components.push(comp)
@@ -1076,7 +1081,7 @@ const roundPolylineCorners = (
 	points.push({ uuid: genUUID(), type: 'anchor', x: start.x, y: start.y, origin: null })
 
 	// 沿折线「跳步」遍历：圆角拐角画入边线 + 圆角，并跳过被圆角覆盖的中间点（避免重描回退产生毛刺）
-	const i0 = rounded[0] && tan2Edge[0] >= 0 ? (tan2Edge[0] + 1) % n : 0
+	const i0 = rounded[0] && tan2Edge[0] >= 0 ? tan2Edge[0] % n : 0
 	let cur = start
 	let i = i0
 	let guard = 0
@@ -1092,7 +1097,7 @@ const roundPolylineCorners = (
 			const c2 = { x: tan2[nextIdx]!.x - tan2Dir[nextIdx].x * k, y: tan2[nextIdx]!.y - tan2Dir[nextIdx].y * k }
 			bezierTo(c1, c2, tan2[nextIdx]!)
 			cur = tan2[nextIdx]!
-			i = (tan2Edge[nextIdx] + 1) % n
+			i = tan2Edge[nextIdx] % n
 		} else {
 			lineTo(cur, pts[nextIdx])
 			cur = pts[nextIdx]

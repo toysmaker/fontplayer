@@ -44,6 +44,7 @@ import {
   SHI_YAN_STYLE_ITEMS,
   applyStyleToGlyphParameter,
   getValueParamName,
+  getCircleStyleValue,
   VALUE_PARAM_DEFAULTS,
   applyNumericValueToGlyph,
   type StyleItem,
@@ -1113,6 +1114,8 @@ export const useAdvancedEditStore = defineStore('advancedEdit', () => {
   const shiYanStyleItems = ref<StyleItem[]>(SHI_YAN_STYLE_ITEMS)
   const shiYanStyleSelections = ref<Record<string, number>>({})
   const shiYanStyleNumericValues = ref<Record<string, number>>({})
+  /** 起收笔=圆形时的「圆形半径」（本质是转角数值，0~2） */
+  const shiYanCircleRadiusValues = ref<Record<string, number>>({})
 
   /**
    * 关节/辅助线数据缓存。
@@ -1124,13 +1127,16 @@ export const useAdvancedEditStore = defineStore('advancedEdit', () => {
   function initShiYanStyleSelections() {
     const sel: Record<string, number> = {}
     const num: Record<string, number> = {}
+    const radius: Record<string, number> = {}
     for (const item of SHI_YAN_STYLE_ITEMS) {
       sel[item.label] = 0
       const valueParamName = getValueParamName(item.paramName)
       num[item.label] = VALUE_PARAM_DEFAULTS[valueParamName]?.value ?? 1
+      radius[item.label] = 2
     }
     shiYanStyleSelections.value = sel
     shiYanStyleNumericValues.value = num
+    shiYanCircleRadiusValues.value = radius
   }
 
   /**
@@ -1143,7 +1149,7 @@ export const useAdvancedEditStore = defineStore('advancedEdit', () => {
     return {
       allComponents: allJointData,
       currentComponent: allJointData.find((d) => d.uuid === compUuid)!,
-      verticalThreshold: 20,
+      verticalThreshold: 60,
     }
   }
 
@@ -1179,6 +1185,7 @@ export const useAdvancedEditStore = defineStore('advancedEdit', () => {
       if (selectedValue === undefined || selectedValue === 0) continue
       const glyphNameSet = new Set(item.glyphNames)
       const valueParamName = getValueParamName(item.paramName)
+      const circleStyleValue = getCircleStyleValue(item)
       for (const comp of char.components) {
         if (comp.type !== 'glyph') continue
         const gc = comp as IGlyphComponent
@@ -1188,6 +1195,11 @@ export const useAdvancedEditStore = defineStore('advancedEdit', () => {
         applyStyleToGlyphParameter(glyph, item.paramName, selectedValue, charIndex, extra as any)
         if (numericValue !== undefined) {
           applyNumericValueToGlyph(glyph, valueParamName, numericValue)
+        }
+        // 起收笔=圆形时，自动把转角改成圆形（仅横/竖本身），并用「圆形半径」控制转角数值
+        if (circleStyleValue !== null && selectedValue === circleStyleValue && (glyph.name === '横' || glyph.name === '竖')) {
+          applyStyleToGlyphParameter(glyph, '转角风格', 12, charIndex, extra as any)
+          applyNumericValueToGlyph(glyph, '转角数值', shiYanCircleRadiusValues.value[item.label] ?? 2)
         }
       }
     }
@@ -1209,6 +1221,7 @@ export const useAdvancedEditStore = defineStore('advancedEdit', () => {
       if (selectedValue === undefined || selectedValue === 0) continue
       const glyphNameSet = new Set(item.glyphNames)
       const valueParamName = getValueParamName(item.paramName)
+      const circleStyleValue = getCircleStyleValue(item)
       for (const comp of char.components) {
         if (comp.type !== 'glyph') continue
         const gc = comp as IGlyphComponent
@@ -1218,6 +1231,11 @@ export const useAdvancedEditStore = defineStore('advancedEdit', () => {
         applyStyleToGlyphParameter(glyph, item.paramName, selectedValue, charIndex, extra as any)
         if (numericValue !== undefined) {
           applyNumericValueToGlyph(glyph, valueParamName, numericValue)
+        }
+        // 起收笔=圆形时，自动把转角改成圆形（仅横/竖本身），并用「圆形半径」控制转角数值
+        if (circleStyleValue !== null && selectedValue === circleStyleValue && (glyph.name === '横' || glyph.name === '竖')) {
+          applyStyleToGlyphParameter(glyph, '转角风格', 12, charIndex, extra as any)
+          applyNumericValueToGlyph(glyph, '转角数值', shiYanCircleRadiusValues.value[item.label] ?? 2)
         }
         executeGlyphScript(glyph, comp.uuid)
       }
@@ -1602,6 +1620,7 @@ export const useAdvancedEditStore = defineStore('advancedEdit', () => {
     shiYanStyleItems,
     shiYanStyleSelections,
     shiYanStyleNumericValues,
+    shiYanCircleRadiusValues,
     initShiYanStyleSelections,
     refreshShiYanStylePreviews,
     quickRefreshShiYanStylePreviews,
