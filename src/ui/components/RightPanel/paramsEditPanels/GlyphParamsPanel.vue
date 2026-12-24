@@ -92,6 +92,27 @@ function glyphRestrictEffectiveMax(param: IParameter): number {
 }
 
 /**
+ * 起笔数值的有效 min/max 依据「起笔风格」动态调整：
+ * 棱形切角(6)无负值（取消 -1~0），其余风格保持原范围。
+ */
+function glyphParamMinMax(param: IParameter): { min: number; max: number } {
+  const restrict = glyphRestrictMinMax(param.name)
+  const min = restrict?.min ?? param.min ?? 0
+  const max = restrict?.max ?? param.max ?? 1000
+  if (param.name === '起笔数值' || param.name === '收笔数值') {
+    const styleName = param.name === '起笔数值' ? '起笔风格' : '收笔风格'
+    const g = editGlyph.value as any
+    const styleParam = Array.isArray(g?.parameters)
+      ? g.parameters.find((p: any) => p.name === styleName)
+      : undefined
+    const style = (styleParam as any)?.value
+    // 切角类样式（下切角4/上切角4/下圆角5/上圆角5/棱形6）无负值；弯笔(3)等保持 -3~3
+    if (style === 4 || style === 5 || style === 6) return { min: 0, max }
+  }
+  return { min, max }
+}
+
+/**
  * 解析当前实例池中的编辑实例 —— 必须每次现取, 不能用 computed 缓存:
  * GlyphEditor.onMounted 在子组件渲染之后释放/重建实例, computed 首值缓存的是
  * 已释放的死实例, 监听器/关节会装到死对象上, 而拖拽与渲染用的是池中新实例
@@ -1199,17 +1220,17 @@ onUnmounted(() => {
             <div v-if="parameter.type === ParameterType.Number" style="width: 100%;">
               <n-input-number
                 :value="parameter.value as number"
-                :min="glyphRestrictMinMax(parameter.name)?.min ?? parameter.min ?? 0"
-                :max="glyphRestrictMinMax(parameter.name)?.max ?? parameter.max ?? 1000"
-                :step="glyphRestrictEffectiveMax(parameter) <= 10 ? 0.01 : 1"
-                :precision="glyphRestrictEffectiveMax(parameter) <= 10 ? 2 : 0"
+                :min="glyphParamMinMax(parameter).min"
+                :max="glyphParamMinMax(parameter).max"
+                :step="glyphParamMinMax(parameter).max <= 10 ? 0.01 : 1"
+                :precision="glyphParamMinMax(parameter).max <= 10 ? 2 : 0"
                 @update:value="(v) => handleChangeParameter(parameter, v)"
               />
               <n-slider
                 style="margin-top: 8px;"
-                :min="glyphRestrictMinMax(parameter.name)?.min ?? parameter.min ?? 0"
-                :max="glyphRestrictMinMax(parameter.name)?.max ?? parameter.max ?? 1000"
-                :step="glyphRestrictEffectiveMax(parameter) <= 10 ? 0.01 : 1"
+                :min="glyphParamMinMax(parameter).min"
+                :max="glyphParamMinMax(parameter).max"
+                :step="glyphParamMinMax(parameter).max <= 10 ? 0.01 : 1"
                 @update:value="(v) => handleChangeParameter(parameter, v)"
                 :value="parameter.value as number"
               />

@@ -29,8 +29,8 @@
             <n-input-number
               v-if="(param as any).type === ParameterType.Number"
               v-model:value="(param as any).value"
-              :min="(param as any).min"
-              :max="(param as any).max"
+              :min="getParamRange(param).min"
+              :max="getParamRange(param).max"
             />
             <n-switch v-else-if="(param as any).type === ParameterType.Constant" v-model:value="(param as any).value" />
             <n-select
@@ -123,6 +123,20 @@ const glyphParameters = computed(() => {
   
   return []
 })
+
+// 起笔数值的有效 min/max 依据起笔风格动态调整：棱形切角(6)无负值，其余保持原范围
+const getParamRange = (param: any): { min: number; max: number } => {
+  const r = { min: param?.min ?? 0, max: param?.max ?? 100 }
+  if (!param || (param.name !== '起笔数值' && param.name !== '收笔数值')) return r
+  const styleName = param.name === '起笔数值' ? '起笔风格' : '收笔风格'
+  const glyphValue = (props.component.value as any)
+  const params = glyphValue?.parameters
+  const style = Array.isArray(params)
+    ? (params.find((p: any) => p.name === styleName) as any)?.value
+    : undefined
+  if (style === 4 || style === 5 || style === 6) r.min = 0  // 切角类样式：取消负值区间
+  return r
+}
 
 // 监听字形参数变化，更新store
 watch(() => glyphParameters.value, (params) => {
