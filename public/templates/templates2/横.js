@@ -509,11 +509,12 @@ const getComponents = (skeleton, global_params) => {
       pen.moveTo(sb.x, sb.y)
     }
 
-    const eb = isDecorEnd ? { x: ex - eW, y: sy_bottom } : endBottomPoint()
+    const eb = isDecorEnd ? { x: ex - eW - (end_style_type === 2 ? eR : 0), y: sy_bottom } : endBottomPoint()
     pen.lineTo(eb.x, eb.y)
 
     if (isDecorEnd) {
-      pen.lineTo(ex - eW, sy_bottom + eH)
+      if (end_style_type === 2) pen.quadraticBezierTo(ex - eW, sy_bottom, ex - eW, sy_bottom + eH)
+      else pen.lineTo(ex - eW, sy_bottom + eH)
       pen.lineTo(ex, sy_bottom + eH)
       pen.lineTo(ex, sy_top - eH)
       pen.lineTo(ex - eW, sy_top - eH)

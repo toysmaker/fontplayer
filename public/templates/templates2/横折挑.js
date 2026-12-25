@@ -15,6 +15,8 @@ const global_params = {
   weights_variation_power: glyph.getParam('字重变化'),
   start_style_type: glyph.getParam('起笔风格'),
   start_style_value: glyph.getParam('起笔数值'),
+  end_style_type: glyph.getParam('收笔风格'),
+  end_style_value: glyph.getParam('收笔数值'),
   turn_style_type: glyph.getParam('转角风格'),
   turn_style_value: glyph.getParam('转角数值'),
   bending_degree: glyph.getParam('弯曲程度'),
@@ -412,31 +414,22 @@ const getComponents = (skeleton) => {
     weights_variation_power,
     start_style_type,
     start_style_value,
+    end_style_type,
+    end_style_value,
     turn_style_type,
     turn_style_value,
     bending_degree,
     weight,
   } = global_params
 
-  const getStartStyle = (start_style_type, start_style_value) => {
-    if (start_style_type === 1) {
-      // 起笔上下凸起长方形
-      return {
-        start_style_decorator_width: start_style_value * 20,
-        start_style_decorator_height: weight * 0.25,
-      }
-    } else if (start_style_type === 2) {
-      // 起笔上下凸起长方形，长方形内侧转角为圆角
-      return {
-        start_style_decorator_width: start_style_value * 20,
-        start_style_decorator_height: weight * 0.25,
-        start_style_decorator_radius: 20,
-      }
-    }
+  const getDecorStyle = (t, v) => {
+    if (t === 1) return { decorator_len: v * 20, decorator_side: weight * 0.25 }
+    else if (t === 2) return { decorator_len: v * 20, decorator_side: weight * 0.25, decorator_radius: 20 }
     return {}
   }
-  
-  const start_style = getStartStyle(start_style_type, start_style_value)
+
+  const start_style = getDecorStyle(start_style_type, start_style_value)
+  const end_style = getDecorStyle(end_style_type, end_style_value)
   
   const getDistance = (p1, p2) => {
     if(!p1 || !p2) return 0
@@ -463,6 +456,7 @@ const getComponents = (skeleton) => {
     tiao_end,
   } = skeleton
 
+  const skelStart = FP.clonePoint(heng_start)
   heng_start = FP.clonePoint(heng_start)
   tiao_end = FP.clonePoint(tiao_end)
   heng_start = FP.goStraight(heng_end, heng_start, global_params.originalWeight * 0.5)
@@ -548,30 +542,161 @@ const getComponents = (skeleton) => {
     }
   }
 
+  const w = weight
+  const sv = start_style_value
+  const ev = end_style_value
+  const norm = (x, y) => { const l = Math.sqrt(x * x + y * y) || 1; return { x: x / l, y: y / l } }
+  const offsetOutline = (pts, halfW) => {
+    const top = []
+    const bottom = []
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i]
+      const prev = pts[Math.max(0, i - 1)]
+      const next = pts[Math.min(pts.length - 1, i + 1)]
+      const tx = next.x - prev.x
+      const ty = next.y - prev.y
+      const tl = Math.sqrt(tx * tx + ty * ty) || 1
+      const nx = -ty / tl
+      const ny = tx / tl
+      const hw = typeof halfW === 'function' ? halfW(i) : halfW
+      top.push({ x: p.x + nx * hw, y: p.y + ny * hw })
+      bottom.push({ x: p.x - nx * hw, y: p.y - ny * hw })
+    }
+    return { top, bottom }
+  }
+
+
+  const isCutStart = start_style_type === 4 || start_style_type === 5 || start_style_type === 6
+  const isCutEnd = end_style_type === 4 || end_style_type === 5 || end_style_type === 6
+  const isDecorStart = start_style_type === 1 || start_style_type === 2
+  const isBendStart = start_style_type === 3
+  const isDecorEnd = end_style_type === 1 || end_style_type === 2
+
+  // 横起笔变量（横 out=下，in=上，unticlockwise 镜像）
+  const sx = out_heng_start.x
+  const sy_out = out_heng_start.y
+  const sy_in = in_heng_start.y
+
+  // 横起笔切角（镜像横.js：下切角/下圆角/棱形，尖朝上）
+  const drawStartCut = () => {
+    const t = start_style_type
+    const v = Math.max(0, sv)
+    if (t === 4) {
+      const cutW = w * 1.3
+      const overshoot = v * w * 0.4
+      const arcW = w * 0.4
+      pen.lineTo(sx + cutW, sy_out + overshoot)
+      pen.quadraticBezierTo(sx + cutW + arcW * 0.5, sy_out + overshoot * 0.2, sx + cutW + arcW, sy_out)
+    } else if (t === 5) {
+      const cutW = w * 1.3
+      const overshoot = w * (0.2 + 0.15 * v)
+      const back = w * 0.5
+      pen.bezierTo(sx, sy_in - w * 0.7, sx + cutW * 0.6, sy_out + overshoot, sx + cutW, sy_out + overshoot)
+      pen.quadraticBezierTo(sx + cutW + back * 0.5, sy_out + overshoot, sx + cutW + back, sy_out)
+    } else if (t === 6) {
+      const bodyX = sx + w * 2.0
+      const leftDx = w * 0.3
+      const topSlant = w * 0.2 * v
+      const bottomSlant = topSlant
+      const d = 10
+      const C = { x: sx, y: sy_in - topSlant }
+      const F = { x: sx + leftDx, y: sy_out + bottomSlant }
+      const dirC2Body = norm(bodyX - C.x, sy_in - C.y)
+      const dirC2F = norm(F.x - C.x, F.y - C.y)
+      const dirF2Body = norm(bodyX - F.x, sy_out - F.y)
+      const A = { x: C.x + dirC2F.x * d, y: C.y + dirC2F.y * d }
+      const B = { x: C.x + dirC2Body.x * d, y: C.y + dirC2Body.y * d }
+      const D = { x: F.x - dirC2F.x * d, y: F.y - dirC2F.y * d }
+      const E = { x: F.x + dirF2Body.x * d, y: F.y + dirF2Body.y * d }
+      pen.lineTo(B.x, B.y)
+      pen.lineTo(A.x, A.y)
+      pen.lineTo(D.x, D.y)
+      pen.lineTo(E.x, E.y)
+      pen.lineTo(bodyX, sy_out)
+    }
+  }
+
+  // 起笔下点（横 out=下 轮廓左端），切角起时为切角终点
+  const startOutPoint = () => {
+    if (start_style_type === 4) return { x: sx + w * 1.7, y: sy_out }
+    if (start_style_type === 5) return { x: sx + w * 1.8, y: sy_out }
+    if (start_style_type === 6) return { x: sx + w * 2.0, y: sy_out }
+    if (isDecorStart) return { x: sx + start_style.decorator_len, y: sy_out }
+    return { x: sx, y: sy_out }
+  }
+  // 起笔上点（横 in=上 轮廓左端），棱形切角起时为主体连接点
+  const startInPoint = () => {
+    if (start_style_type === 6) return { x: sx + w * 2.0, y: sy_in }
+    return { x: sx, y: sy_in }
+  }
+
+  // 起笔外侧装饰（横 out=下 边，凸笔包裹）
+  const drawStartDecorOuter = () => {
+    pen.moveTo(sx, sy_out + start_style.decorator_side)
+    pen.lineTo(sx + start_style.decorator_len, sy_out + start_style.decorator_side)
+    if (start_style_type === 2) pen.quadraticBezierTo(sx + start_style.decorator_len, sy_out, sx + start_style.decorator_len + start_style.decorator_radius, sy_out)
+    else pen.lineTo(sx + start_style.decorator_len, sy_out)
+  }
+  // 起笔内侧装饰（横 in=上 边，凸笔包裹）
+  const drawStartDecorInner = () => {
+    const topInX = start_style_type === 2 ? sx + start_style.decorator_len + start_style.decorator_radius : sx + start_style.decorator_len
+    pen.lineTo(topInX, sy_in)
+    if (start_style_type === 2) pen.quadraticBezierTo(sx + start_style.decorator_len, sy_in, sx + start_style.decorator_len, sy_in - start_style.decorator_side)
+    else pen.lineTo(sx + start_style.decorator_len, sy_in - start_style.decorator_side)
+    pen.lineTo(sx, sy_in - start_style.decorator_side)
+    pen.lineTo(sx, sy_out + start_style.decorator_side)
+  }
+
   // 创建钢笔组件
   const pen = new FP.PenComponent()
   pen.beginPath()
 
+  // 弯笔起笔分支：骨架弯曲 + offsetOutline 描边
+  if (isBendStart) {
+    const bendParam = (v) => { const dir = v < 0 ? -1 : 1; const mag = Math.abs(v); const bend = Math.min(mag, 1); return { dir, bend } }
+    const sP = bendParam(sv)
+    const sDy = w * 0.4 * sP.bend * sP.dir
+    const sExt = w * 0.8 * sP.bend
+    const N = 20
+    const pts = []
+    const junc_s = { x: skelStart.x + sExt, y: skelStart.y }
+    const startPt = { x: skelStart.x - w * 0.5, y: skelStart.y + sDy }
+    const p0 = startPt
+    const p1 = { x: startPt.x + sDy * sP.dir, y: skelStart.y }
+    const p2 = { x: junc_s.x - w * 0.3, y: skelStart.y }
+    const p3 = junc_s
+    for (let i = 0; i <= N; i++) { const t = i / N; const mt = 1 - t; pts.push({ x: mt*mt*mt*p0.x + 3*mt*mt*t*p1.x + 3*mt*t*t*p2.x + t*t*t*p3.x, y: mt*mt*mt*p0.y + 3*mt*mt*t*p1.y + 3*mt*t*t*p2.y + t*t*t*p3.y }) }
+    const { top, bottom } = offsetOutline(pts, w / 2)
+    pen.moveTo(top[0].x, top[0].y)
+    for (let i = 1; i < top.length; i++) pen.lineTo(top[i].x, top[i].y)
+    pen.lineTo(out_corner_heng_zhe.x, out_corner_heng_zhe.y)
+    pen.lineTo(out_corner_zhe_tiao_2.x, out_corner_zhe_tiao_2.y)
+    pen.lineTo(out_corner_zhe_tiao_1.x, out_corner_zhe_tiao_1.y)
+    pen.lineTo(out_corner_zhe_tiao.x, out_corner_zhe_tiao.y)
+    pen.lineTo(out_tiao_end.x, out_tiao_end.y)
+    pen.lineTo(in_tiao_end.x, in_tiao_end.y)
+    pen.lineTo(in_corner_zhe_tiao.x, in_corner_zhe_tiao.y)
+    if (turn_style_type === 0) {
+      pen.lineTo(in_corner_heng_zhe.x, in_corner_heng_zhe.y)
+    } else if (turn_style_type === 1) {
+      pen.lineTo(turn_data.turn_start_2.x, turn_data.turn_start_2.y)
+      pen.quadraticBezierTo(turn_data.turn_control_2.x, turn_data.turn_control_2.y, turn_data.turn_end_2.x, turn_data.turn_end_2.y)
+      pen.lineTo(turn_data.turn_end_1.x, turn_data.turn_end_1.y)
+      pen.quadraticBezierTo(turn_data.turn_control_1.x, turn_data.turn_control_1.y, turn_data.turn_start_1.x, turn_data.turn_start_1.y)
+    }
+    pen.lineTo(bottom[bottom.length - 1].x, bottom[bottom.length - 1].y)
+    for (let i = bottom.length - 2; i >= 0; i--) pen.lineTo(bottom[i].x, bottom[i].y)
+    pen.closePath()
+    return [ pen ]
+  }
+
   // 按逆时针方向绘制轮廓
   // 绘制左侧（外侧）轮廓
-  if (start_style_type === 0) {
-    // 无起笔样式
-    pen.moveTo(out_heng_start.x, out_heng_start.y)
-  } else if (start_style_type === 1) {
-    // 起笔上下凸起长方形
-    pen.moveTo(out_heng_start.x, out_heng_start.y + start_style.start_style_decorator_height)
-    pen.lineTo(out_heng_start.x + start_style.start_style_decorator_width, out_heng_start.y + start_style.start_style_decorator_height)
-    pen.lineTo(out_heng_start.x + start_style.start_style_decorator_width, out_heng_start.y)
-  } else if (start_style_type === 2) {
-    // 起笔上下凸起长方形，长方形内侧转角为圆角
-    pen.moveTo(out_heng_start.x, out_heng_start.y + start_style.start_style_decorator_height)
-    pen.lineTo(out_heng_start.x + start_style.start_style_decorator_width, out_heng_start.y + start_style.start_style_decorator_height)
-    pen.quadraticBezierTo(
-      out_heng_start.x + start_style.start_style_decorator_width,
-      out_heng_start.y,
-      out_heng_start.x + start_style.start_style_decorator_width + start_style.start_style_decorator_radius,
-      out_heng_start.y,
-    )
+  if (isDecorStart) {
+    drawStartDecorOuter()
+  } else {
+    const so = startOutPoint()
+    pen.moveTo(so.x, so.y)
   }
   pen.lineTo(out_corner_heng_zhe.x, out_corner_heng_zhe.y)
   pen.lineTo(out_corner_zhe_tiao_2.x, out_corner_zhe_tiao_2.y)
@@ -593,36 +718,15 @@ const getComponents = (skeleton) => {
     pen.lineTo(turn_data.turn_end_1.x, turn_data.turn_end_1.y)
     pen.quadraticBezierTo(turn_data.turn_control_1.x, turn_data.turn_control_1.y, turn_data.turn_start_1.x, turn_data.turn_start_1.y)
   }
-  if (start_style_type === 0) {
-    // 无起笔样式
+  if (isDecorStart) {
+    drawStartDecorInner()
+  } else if (isCutStart) {
+    const si = startInPoint()
+    pen.lineTo(si.x, si.y)
+    drawStartCut()
+  } else {
     pen.lineTo(in_heng_start.x, in_heng_start.y)
-  } else if (start_style_type === 1) {
-    // 起笔上下凸起长方形
-    pen.lineTo(in_heng_start.x + start_style.start_style_decorator_width, in_heng_start.y)
-    pen.lineTo(in_heng_start.x + start_style.start_style_decorator_width, in_heng_start.y - start_style.start_style_decorator_height)
-    pen.lineTo(in_heng_start.x, in_heng_start.y - start_style.start_style_decorator_height)
-  } else if (start_style_type === 2) {
-    // 起笔上下凸起长方形，长方形内侧转角为圆角
-    pen.lineTo(in_heng_start.x + start_style.start_style_decorator_width + start_style.start_style_decorator_radius, in_heng_start.y)
-    pen.quadraticBezierTo(
-      in_heng_start.x + start_style.start_style_decorator_width,
-      in_heng_start.y,
-      in_heng_start.x + start_style.start_style_decorator_width,
-      in_heng_start.y - start_style.start_style_decorator_height,
-    )
-    pen.lineTo(in_heng_start.x, in_heng_start.y - start_style.start_style_decorator_height)
-  }
-
-  // 绘制轮廓连接线
-  if (start_style_type === 0) {
-    // 无起笔样式
     pen.lineTo(out_heng_start.x, out_heng_start.y)
-  } else if (start_style_type === 1) {
-    // 起笔上下凸起长方形
-    pen.lineTo(out_heng_start.x, out_heng_start.y + start_style.start_style_decorator_height)
-  } else if (start_style_type === 2) {
-    // 起笔上下凸起长方形，长方形内侧转角为圆角
-    pen.lineTo(out_heng_start.x, out_heng_start.y + start_style.start_style_decorator_height)
   }
 
 

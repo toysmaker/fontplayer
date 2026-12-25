@@ -49,154 +49,61 @@ const getJointsMap = (data) => {
     case 'heng1_end': {
       const heng1_vertical_span_range = glyph.getParamRange('横1-竖直延伸')
       deltaY = range(deltaY, heng1_vertical_span_range)
-      jointsMap['heng1_end'] = {
-        x: glyph.tempData['heng1_end'].x + deltaX,
-        y: glyph.tempData['heng1_end'].y + deltaY,
-      }
-      jointsMap['zhe1_start'] = {
-        x: glyph.tempData['zhe1_start'].x + deltaX,
-        y: glyph.tempData['zhe1_start'].y + deltaY,
-      }
-      jointsMap['zhe1_end'] = {
-        x: glyph.tempData['zhe1_end'].x + deltaX,
-        y: glyph.tempData['zhe1_end'].y + deltaY,
-      }
-      jointsMap['heng2_start'] = {
-        x: glyph.tempData['heng2_start'].x + deltaX,
-        y: glyph.tempData['heng2_start'].y + deltaY,
-      }
-      jointsMap['heng2_end'] = {
-        x: glyph.tempData['heng2_end'].x + deltaX,
-        y: glyph.tempData['heng2_end'].y + deltaY,
-      }
-      jointsMap['zhe2_start'] = {
-        x: glyph.tempData['zhe2_start'].x + deltaX,
-        y: glyph.tempData['zhe2_start'].y + deltaY,
-      }
-      jointsMap['zhe2_end'] = {
-        x: glyph.tempData['zhe2_end'].x + deltaX,
-        y: glyph.tempData['zhe2_end'].y + deltaY,
-      }
+      jointsMap['heng1_end'] = { x: glyph.tempData['heng1_end'].x + deltaX, y: glyph.tempData['heng1_end'].y + deltaY }
+      jointsMap['zhe1_start'] = { x: glyph.tempData['zhe1_start'].x + deltaX, y: glyph.tempData['zhe1_start'].y + deltaY }
+      jointsMap['zhe1_end'] = { x: glyph.tempData['zhe1_end'].x + deltaX, y: glyph.tempData['zhe1_end'].y + deltaY }
+      jointsMap['heng2_start'] = { x: glyph.tempData['heng2_start'].x + deltaX, y: glyph.tempData['heng2_start'].y + deltaY }
+      jointsMap['heng2_end'] = { x: glyph.tempData['heng2_end'].x + deltaX, y: glyph.tempData['heng2_end'].y + deltaY }
+      jointsMap['zhe2_start'] = { x: glyph.tempData['zhe2_start'].x + deltaX, y: glyph.tempData['zhe2_start'].y + deltaY }
+      jointsMap['zhe2_end'] = { x: glyph.tempData['zhe2_end'].x + deltaX, y: glyph.tempData['zhe2_end'].y + deltaY }
       break
     }
     case 'zhe1_start': {
       const zhe1_vertical_span_range = glyph.getParamRange('折1-竖直延伸')
       deltaY = range(deltaY, zhe1_vertical_span_range)
-      jointsMap['heng1_end'] = {
-        x: glyph.tempData['heng1_end'].x + deltaX,
-        y: glyph.tempData['heng1_end'].y + deltaY,
-      }
-      jointsMap['zhe1_start'] = {
-        x: glyph.tempData['zhe1_start'].x + deltaX,
-        y: glyph.tempData['zhe1_start'].y + deltaY,
-      }
-      jointsMap['zhe1_end'] = {
-        x: glyph.tempData['zhe1_end'].x + deltaX,
-        y: glyph.tempData['zhe1_end'].y + deltaY,
-      }
-      jointsMap['heng2_start'] = {
-        x: glyph.tempData['heng2_start'].x + deltaX,
-        y: glyph.tempData['heng2_start'].y + deltaY,
-      }
-      jointsMap['heng2_end'] = {
-        x: glyph.tempData['heng2_end'].x + deltaX,
-        y: glyph.tempData['heng2_end'].y + deltaY,
-      }
-      jointsMap['zhe2_start'] = {
-        x: glyph.tempData['zhe2_start'].x + deltaX,
-        y: glyph.tempData['zhe2_start'].y + deltaY,
-      }
-      jointsMap['zhe2_end'] = {
-        x: glyph.tempData['zhe2_end'].x + deltaX,
-        y: glyph.tempData['zhe2_end'].y + deltaY,
-      }
+      jointsMap['heng1_end'] = { x: glyph.tempData['heng1_end'].x + deltaX, y: glyph.tempData['heng1_end'].y + deltaY }
+      jointsMap['zhe1_start'] = { x: glyph.tempData['zhe1_start'].x + deltaX, y: glyph.tempData['zhe1_start'].y + deltaY }
+      jointsMap['zhe1_end'] = { x: glyph.tempData['zhe1_end'].x + deltaX, y: glyph.tempData['zhe1_end'].y + deltaY }
+      jointsMap['heng2_start'] = { x: glyph.tempData['heng2_start'].x + deltaX, y: glyph.tempData['heng2_start'].y + deltaY }
+      jointsMap['heng2_end'] = { x: glyph.tempData['heng2_end'].x + deltaX, y: glyph.tempData['heng2_end'].y + deltaY }
+      jointsMap['zhe2_start'] = { x: glyph.tempData['zhe2_start'].x + deltaX, y: glyph.tempData['zhe2_start'].y + deltaY }
+      jointsMap['zhe2_end'] = { x: glyph.tempData['zhe2_end'].x + deltaX, y: glyph.tempData['zhe2_end'].y + deltaY }
       break
     }
     case 'zhe1_end': {
-      jointsMap['zhe1_end'] = {
-        x: glyph.tempData['zhe1_end'].x + deltaX,
-        y: glyph.tempData['zhe1_end'].y + deltaY,
-      }
-      jointsMap['heng2_start'] = {
-        x: glyph.tempData['heng2_start'].x + deltaX,
-        y: glyph.tempData['heng2_start'].y + deltaY,
-      }
-      jointsMap['heng2_end'] = {
-        x: glyph.tempData['heng2_end'].x + deltaX,
-        y: glyph.tempData['heng2_end'].y + deltaY,
-      }
-      jointsMap['zhe2_start'] = {
-        x: glyph.tempData['zhe2_start'].x + deltaX,
-        y: glyph.tempData['zhe2_start'].y + deltaY,
-      }
-      jointsMap['zhe2_end'] = {
-        x: glyph.tempData['zhe2_end'].x + deltaX,
-        y: glyph.tempData['zhe2_end'].y + deltaY,
-      }
+      jointsMap['zhe1_end'] = { x: glyph.tempData['zhe1_end'].x + deltaX, y: glyph.tempData['zhe1_end'].y + deltaY }
+      jointsMap['heng2_start'] = { x: glyph.tempData['heng2_start'].x + deltaX, y: glyph.tempData['heng2_start'].y + deltaY }
+      jointsMap['heng2_end'] = { x: glyph.tempData['heng2_end'].x + deltaX, y: glyph.tempData['heng2_end'].y + deltaY }
+      jointsMap['zhe2_start'] = { x: glyph.tempData['zhe2_start'].x + deltaX, y: glyph.tempData['zhe2_start'].y + deltaY }
+      jointsMap['zhe2_end'] = { x: glyph.tempData['zhe2_end'].x + deltaX, y: glyph.tempData['zhe2_end'].y + deltaY }
       break
     }
     case 'heng2_start': {
-      jointsMap['zhe1_end'] = {
-        x: glyph.tempData['zhe1_end'].x + deltaX,
-        y: glyph.tempData['zhe1_end'].y + deltaY,
-      }
-      jointsMap['heng2_start'] = {
-        x: glyph.tempData['heng2_start'].x + deltaX,
-        y: glyph.tempData['heng2_start'].y + deltaY,
-      }
-      jointsMap['heng2_end'] = {
-        x: glyph.tempData['heng2_end'].x + deltaX,
-        y: glyph.tempData['heng2_end'].y + deltaY,
-      }
-      jointsMap['zhe2_start'] = {
-        x: glyph.tempData['zhe2_start'].x + deltaX,
-        y: glyph.tempData['zhe2_start'].y + deltaY,
-      }
-      jointsMap['zhe2_end'] = {
-        x: glyph.tempData['zhe2_end'].x + deltaX,
-        y: glyph.tempData['zhe2_end'].y + deltaY,
-      }
+      jointsMap['zhe1_end'] = { x: glyph.tempData['zhe1_end'].x + deltaX, y: glyph.tempData['zhe1_end'].y + deltaY }
+      jointsMap['heng2_start'] = { x: glyph.tempData['heng2_start'].x + deltaX, y: glyph.tempData['heng2_start'].y + deltaY }
+      jointsMap['heng2_end'] = { x: glyph.tempData['heng2_end'].x + deltaX, y: glyph.tempData['heng2_end'].y + deltaY }
+      jointsMap['zhe2_start'] = { x: glyph.tempData['zhe2_start'].x + deltaX, y: glyph.tempData['zhe2_start'].y + deltaY }
+      jointsMap['zhe2_end'] = { x: glyph.tempData['zhe2_end'].x + deltaX, y: glyph.tempData['zhe2_end'].y + deltaY }
       break
     }
     case 'heng2_end': {
       const heng2_vertical_span_range = glyph.getParamRange('横2-竖直延伸')
       deltaY = range(deltaY, heng2_vertical_span_range)
-      jointsMap['heng2_end'] = {
-        x: glyph.tempData['heng2_end'].x + deltaX,
-        y: glyph.tempData['heng2_end'].y + deltaY,
-      }
-      jointsMap['zhe2_start'] = {
-        x: glyph.tempData['zhe2_start'].x + deltaX,
-        y: glyph.tempData['zhe2_start'].y + deltaY,
-      }
-      jointsMap['zhe2_end'] = {
-        x: glyph.tempData['zhe2_end'].x + deltaX,
-        y: glyph.tempData['zhe2_end'].y + deltaY,
-      }
+      jointsMap['heng2_end'] = { x: glyph.tempData['heng2_end'].x + deltaX, y: glyph.tempData['heng2_end'].y + deltaY }
+      jointsMap['zhe2_start'] = { x: glyph.tempData['zhe2_start'].x + deltaX, y: glyph.tempData['zhe2_start'].y + deltaY }
+      jointsMap['zhe2_end'] = { x: glyph.tempData['zhe2_end'].x + deltaX, y: glyph.tempData['zhe2_end'].y + deltaY }
       break
     }
     case 'zhe2_start': {
       const zhe2_vertical_span_range = glyph.getParamRange('折2-竖直延伸')
       deltaY = range(deltaY, zhe2_vertical_span_range)
-      jointsMap['heng2_end'] = {
-        x: glyph.tempData['heng2_end'].x + deltaX,
-        y: glyph.tempData['heng2_end'].y + deltaY,
-      }
-      jointsMap['zhe2_start'] = {
-        x: glyph.tempData['zhe2_start'].x + deltaX,
-        y: glyph.tempData['zhe2_start'].y + deltaY,
-      }
-      jointsMap['zhe2_end'] = {
-        x: glyph.tempData['zhe2_end'].x + deltaX,
-        y: glyph.tempData['zhe2_end'].y + deltaY,
-      }
+      jointsMap['heng2_end'] = { x: glyph.tempData['heng2_end'].x + deltaX, y: glyph.tempData['heng2_end'].y + deltaY }
+      jointsMap['zhe2_start'] = { x: glyph.tempData['zhe2_start'].x + deltaX, y: glyph.tempData['zhe2_start'].y + deltaY }
+      jointsMap['zhe2_end'] = { x: glyph.tempData['zhe2_end'].x + deltaX, y: glyph.tempData['zhe2_end'].y + deltaY }
       break
     }
     case 'zhe2_end': {
-      jointsMap['zhe2_end'] = {
-        x: glyph.tempData['zhe2_end'].x + deltaX,
-        y: glyph.tempData['zhe2_end'].y + deltaY,
-      }
+      jointsMap['zhe2_end'] = { x: glyph.tempData['zhe2_end'].x + deltaX, y: glyph.tempData['zhe2_end'].y + deltaY }
       break
     }
   }
@@ -204,23 +111,16 @@ const getJointsMap = (data) => {
 }
 
 glyph.onSkeletonDragStart = (data) => {
-  // joint数据格式：{x, y, name}
   const { draggingJoint } = data
   glyph.tempData = {}
   glyph.getJoints().map((joint) => {
-    const _joint = {
-      name: joint.name,
-      x: joint.x,
-      y: joint.y,
-    }
-    glyph.tempData[_joint.name] = _joint
+    glyph.tempData[joint.name] = { name: joint.name, x: joint.x, y: joint.y }
   })
 }
 
 glyph.onSkeletonDrag = (data) => {
   if (!glyph.tempData) return
   glyph.clear()
-  // joint数据格式：{x, y, name}
   const jointsMap = getJointsMap(data)
   const _params = computeParamsByJoints(jointsMap)
   updateGlyphByParams(_params, global_params)
@@ -229,7 +129,6 @@ glyph.onSkeletonDrag = (data) => {
 glyph.onSkeletonDragEnd = (data) => {
   if (!glyph.tempData) return
   glyph.clear()
-  // joint数据格式：{x, y, name}
   const jointsMap = getJointsMap(data)
   const _params = computeParamsByJoints(jointsMap)
   updateGlyphByParams(_params, global_params)
@@ -304,118 +203,37 @@ const updateGlyphByParams = (params, global_params) => {
   let heng1_start, heng1_end
   const heng1_start_ref = new FP.Joint(
     'heng1_start_ref',
-    {
-      x: x0,
-      y: y0 + heng1_verticalSpan / 2,
-    },
+    { x: x0, y: y0 + heng1_verticalSpan / 2 },
   )
   const heng1_end_ref = new FP.Joint(
     'heng1_end_ref',
-    {
-      x: heng1_start_ref.x + heng1_horizontalSpan,
-      y: heng1_start_ref.y - heng1_verticalSpan,
-    },
+    { x: heng1_start_ref.x + heng1_horizontalSpan, y: heng1_start_ref.y - heng1_verticalSpan },
   )
   if (skeletonRefPos === 1) {
-    // 骨架参考位置为右侧（上侧）
-    heng1_start = new FP.Joint(
-      'heng1_start',
-      {
-        x: heng1_start_ref.x,
-        y: heng1_start_ref.y + _weight / 2,
-      },
-    )
-    heng1_end = new FP.Joint(
-      'heng1_end',
-      {
-        x: heng1_end_ref.x,
-        y: heng1_end_ref.y + _weight / 2,
-      },
-    )
+    heng1_start = new FP.Joint('heng1_start', { x: heng1_start_ref.x, y: heng1_start_ref.y + _weight / 2 })
+    heng1_end = new FP.Joint('heng1_end', { x: heng1_end_ref.x, y: heng1_end_ref.y + _weight / 2 })
   } else if (skeletonRefPos === 2) {
-    // 骨架参考位置为左侧（下侧）
-    heng1_start = new FP.Joint(
-      'heng1_start',
-      {
-        x: heng1_start_ref.x,
-        y: heng1_start_ref.y - _weight / 2,
-      },
-    )
-    heng1_end = new FP.Joint(
-      'heng1_end',
-      {
-        x: heng1_end_ref.x,
-        y: heng1_end_ref.y - _weight / 2,
-      },
-    )
+    heng1_start = new FP.Joint('heng1_start', { x: heng1_start_ref.x, y: heng1_start_ref.y - _weight / 2 })
+    heng1_end = new FP.Joint('heng1_end', { x: heng1_end_ref.x, y: heng1_end_ref.y - _weight / 2 })
   } else {
-    // 默认骨架参考位置，即骨架参考位置为中间实际绘制的骨架位置
-    heng1_start = new FP.Joint(
-      'heng1_start',
-      {
-        x: heng1_start_ref.x,
-        y: heng1_start_ref.y,
-      },
-    )
-    heng1_end = new FP.Joint(
-      'heng1_end',
-      {
-        x: heng1_end_ref.x,
-        y: heng1_end_ref.y,
-      },
-    )
+    heng1_start = new FP.Joint('heng1_start', { x: heng1_start_ref.x, y: heng1_start_ref.y })
+    heng1_end = new FP.Joint('heng1_end', { x: heng1_end_ref.x, y: heng1_end_ref.y })
   }
   glyph.addJoint(heng1_start_ref)
   glyph.addJoint(heng1_end_ref)
   glyph.addRefLine(refline(heng1_start_ref, heng1_end_ref, 'ref'))
 
   // 折1
-  const zhe1_start = new FP.Joint(
-    'zhe1_start',
-    {
-      x: heng1_end.x,
-      y: heng1_end.y,
-    },
-  )
-  const zhe1_end = new FP.Joint(
-    'zhe1_end',
-    {
-      x: zhe1_start.x - zhe1_horizontalSpan,
-      y: zhe1_start.y + zhe1_verticalSpan,
-    },
-  )
+  const zhe1_start = new FP.Joint('zhe1_start', { x: heng1_end.x, y: heng1_end.y })
+  const zhe1_end = new FP.Joint('zhe1_end', { x: zhe1_start.x - zhe1_horizontalSpan, y: zhe1_start.y + zhe1_verticalSpan })
 
   // 横2
-  const heng2_start = new FP.Joint(
-    'heng2_start',
-    {
-      x: zhe1_start.x - zhe1_horizontalSpan,
-      y: zhe1_start.y + zhe1_verticalSpan,
-    },
-  )
-  const heng2_end = new FP.Joint(
-    'heng2_end',
-    {
-      x: heng2_start.x + heng2_horizontalSpan,
-      y: heng2_start.y - heng2_verticalSpan,
-    },
-  )
+  const heng2_start = new FP.Joint('heng2_start', { x: zhe1_start.x - zhe1_horizontalSpan, y: zhe1_start.y + zhe1_verticalSpan })
+  const heng2_end = new FP.Joint('heng2_end', { x: heng2_start.x + heng2_horizontalSpan, y: heng2_start.y - heng2_verticalSpan })
 
   // 折2
-  const zhe2_start = new FP.Joint(
-    'zhe2_start',
-    {
-      x: heng2_end.x,
-      y: heng2_end.y,
-    },
-  )
-  const zhe2_end = new FP.Joint(
-    'zhe2_end',
-    {
-      x: zhe2_start.x - zhe2_horizontalSpan,
-      y: zhe2_start.y + zhe2_verticalSpan,
-    },
-  )
+  const zhe2_start = new FP.Joint('zhe2_start', { x: heng2_end.x, y: heng2_end.y })
+  const zhe2_end = new FP.Joint('zhe2_end', { x: zhe2_start.x - zhe2_horizontalSpan, y: zhe2_start.y + zhe2_verticalSpan })
 
   glyph.addJoint(heng1_start)
   glyph.addJoint(heng1_end)
@@ -457,35 +275,25 @@ const updateGlyphByParams = (params, global_params) => {
 
 const getComponents = (skeleton, global_params) => {
   const {
-    weights_variation_power,
     start_style_type,
     start_style_value,
+    end_style_type,
+    end_style_value,
     turn_style_type,
     turn_style_value,
     bending_degree,
     weight,
   } = global_params
 
-  const getStartStyle = (start_style_type, start_style_value) => {
-    if (start_style_type === 1) {
-      // 起笔上下凸起长方形
-      return {
-        start_style_decorator_width: start_style_value * 20,
-        start_style_decorator_height: weight * 0.25,
-      }
-    } else if (start_style_type === 2) {
-      // 起笔上下凸起长方形，长方形内侧转角为圆角
-      return {
-        start_style_decorator_width: start_style_value * 20,
-        start_style_decorator_height: weight * 0.25,
-        start_style_decorator_radius: 20,
-      }
-    }
+  const getDecorStyle = (t, v) => {
+    if (t === 1) return { decorator_len: v * 20, decorator_side: weight * 0.25 }
+    else if (t === 2) return { decorator_len: v * 20, decorator_side: weight * 0.25, decorator_radius: 20 }
     return {}
   }
-  
-  const start_style = getStartStyle(start_style_type, start_style_value)
-  
+
+  const start_style = getDecorStyle(start_style_type, start_style_value)
+  const end_style = getDecorStyle(end_style_type, end_style_value)
+
   const getDistance = (p1, p2) => {
     if(!p1 || !p2) return 0
     return Math.sqrt((p1.x - p2.x) * (p1.x - p2.x) + (p1.y - p2.y) * (p1.y - p2.y))
@@ -513,6 +321,7 @@ const getComponents = (skeleton, global_params) => {
     zhe2_end,
   } = skeleton
 
+  const skelStart = FP.clonePoint(heng1_start)
   heng1_start = FP.clonePoint(heng1_start)
   zhe2_end = FP.clonePoint(zhe2_end)
   heng1_start = FP.goStraight(heng1_end, heng1_start, global_params.originalWeight * 0.5)
@@ -568,7 +377,6 @@ const getComponents = (skeleton, global_params) => {
   // 计算横1折1拐角处内外圆角相关的点与数据
   let in_radius_heng1_zhe1 = bending_degree > 1 ? 60 * (bending_degree - 1) : 0
   let out_radius_heng1_zhe1 = bending_degree > 1 ? 80 * (bending_degree - 1) : 0
-  // 如果in_radius超出横1或折1长度，取横1或折1的最小长度
   const in_radius_min_length_heng1_zhe1 = Math.min(
     getDistance(in_corner_heng1_zhe1, in_heng1_start),
     getDistance(in_corner_heng1_zhe1, in_zhe1_end),
@@ -605,7 +413,6 @@ const getComponents = (skeleton, global_params) => {
   // 计算横2折2拐角处内外圆角相关的点与数据
   let in_radius_heng2_zhe2 = bending_degree > 1 ? 60 * (bending_degree - 1) : 0
   let out_radius_heng2_zhe2 = bending_degree > 1 ? 80 * (bending_degree - 1) : 0
-  // 如果in_radius超出横1或折1长度，取横1或折1的最小长度
   const in_radius_min_length_heng2_zhe2 = Math.min(
     getDistance(in_corner_heng2_zhe2, in_heng2_start),
     getDistance(in_corner_heng2_zhe2, in_zhe2_end),
@@ -645,35 +452,15 @@ const getComponents = (skeleton, global_params) => {
     // 计算转角风格1（凸起，圆滑连接）所需要的数据
     {
       const turn_length = 20 * turn_style_value
-      const { inner_angle, mid_angle, angle1, angle2 } = FP.getTurnAngles(out_heng1_start, out_corner_heng1_zhe1, out_zhe1_end)
+      const { inner_angle, mid_angle } = FP.getTurnAngles(out_heng1_start, out_corner_heng1_zhe1, out_zhe1_end)
       const inner_corner_length = weight
       const corner_radius = (inner_corner_length / 2) / Math.sin(inner_angle / 2)
-      const turn_control_1 = {
-        x: out_corner_heng1_zhe1.x - corner_radius,
-        y: out_corner_heng1_zhe1.y,
-      }
-      const turn_start_1 = {
-        x: turn_control_1.x - corner_radius,
-        y: turn_control_1.y,
-      }
-      const turn_end_1 = {
-        x: turn_control_1.x + turn_length * Math.cos(mid_angle),
-        y: turn_control_1.y - turn_length * Math.sin(mid_angle),
-      }
-      const turn_control_2 = getRadiusPoint({
-        start: out_corner_heng1_zhe1,
-        end: out_zhe1_end,
-        radius: corner_radius,
-      })
-      const turn_start_2 = getRadiusPoint({
-        start: turn_control_2,
-        end: out_zhe1_end,
-        radius: corner_radius,
-      })
-      const turn_end_2 = {
-        x: turn_control_2.x + turn_length * Math.cos(mid_angle),
-        y: turn_control_2.y - turn_length * Math.sin(mid_angle),
-      }
+      const turn_control_1 = { x: out_corner_heng1_zhe1.x - corner_radius, y: out_corner_heng1_zhe1.y }
+      const turn_start_1 = { x: turn_control_1.x - corner_radius, y: turn_control_1.y }
+      const turn_end_1 = { x: turn_control_1.x + turn_length * Math.cos(mid_angle), y: turn_control_1.y - turn_length * Math.sin(mid_angle) }
+      const turn_control_2 = getRadiusPoint({ start: out_corner_heng1_zhe1, end: out_zhe1_end, radius: corner_radius })
+      const turn_start_2 = getRadiusPoint({ start: turn_control_2, end: out_zhe1_end, radius: corner_radius })
+      const turn_end_2 = { x: turn_control_2.x + turn_length * Math.cos(mid_angle), y: turn_control_2.y - turn_length * Math.sin(mid_angle) }
       turn_data_heng1_zhe1 = {
         turn_start_1,
         turn_control_1,
@@ -685,35 +472,15 @@ const getComponents = (skeleton, global_params) => {
     }
     {
       const turn_length = 20 * turn_style_value
-      const { inner_angle, mid_angle, angle1, angle2 } = FP.getTurnAngles(out_heng2_start, out_corner_heng2_zhe2, out_zhe2_end)
+      const { inner_angle, mid_angle } = FP.getTurnAngles(out_heng2_start, out_corner_heng2_zhe2, out_zhe2_end)
       const inner_corner_length = weight
       const corner_radius = (inner_corner_length / 2) / Math.sin(inner_angle / 2)
-      const turn_control_1 = {
-        x: out_corner_heng2_zhe2.x - corner_radius,
-        y: out_corner_heng2_zhe2.y,
-      }
-      const turn_start_1 = {
-        x: turn_control_1.x - corner_radius,
-        y: turn_control_1.y,
-      }
-      const turn_end_1 = {
-        x: turn_control_1.x + turn_length * Math.cos(mid_angle),
-        y: turn_control_1.y - turn_length * Math.sin(mid_angle),
-      }
-      const turn_control_2 = getRadiusPoint({
-        start: out_corner_heng2_zhe2,
-        end: out_zhe2_end,
-        radius: corner_radius,
-      })
-      const turn_start_2 = getRadiusPoint({
-        start: turn_control_2,
-        end: out_zhe2_end,
-        radius: corner_radius,
-      })
-      const turn_end_2 = {
-        x: turn_control_2.x + turn_length * Math.cos(mid_angle),
-        y: turn_control_2.y - turn_length * Math.sin(mid_angle),
-      }
+      const turn_control_1 = { x: out_corner_heng2_zhe2.x - corner_radius, y: out_corner_heng2_zhe2.y }
+      const turn_start_1 = { x: turn_control_1.x - corner_radius, y: turn_control_1.y }
+      const turn_end_1 = { x: turn_control_1.x + turn_length * Math.cos(mid_angle), y: turn_control_1.y - turn_length * Math.sin(mid_angle) }
+      const turn_control_2 = getRadiusPoint({ start: out_corner_heng2_zhe2, end: out_zhe2_end, radius: corner_radius })
+      const turn_start_2 = getRadiusPoint({ start: turn_control_2, end: out_zhe2_end, radius: corner_radius })
+      const turn_end_2 = { x: turn_control_2.x + turn_length * Math.cos(mid_angle), y: turn_control_2.y - turn_length * Math.sin(mid_angle) }
       turn_data_heng2_zhe2 = {
         turn_start_1,
         turn_control_1,
@@ -729,220 +496,293 @@ const getComponents = (skeleton, global_params) => {
   const pen = new FP.PenComponent()
   pen.beginPath()
 
-  // 按逆时针方向绘制轮廓
-  // 绘制左侧（内侧）轮廓
-  if (start_style_type === 0) {
-    // 无起笔样式
-    pen.moveTo(in_heng1_start.x, in_heng1_start.y)
-  } else if (start_style_type === 1) {
-    // 起笔上下凸起长方形
-    pen.moveTo(in_heng1_start.x, in_heng1_start.y + start_style.start_style_decorator_height)
-    pen.lineTo(in_heng1_start.x + start_style.start_style_decorator_width, in_heng1_start.y + start_style.start_style_decorator_height)
-    pen.lineTo(in_heng1_start.x + start_style.start_style_decorator_width, in_heng1_start.y)
-  } else if (start_style_type === 2) {
-    // 起笔上下凸起长方形，长方形内侧转角为圆角
-    pen.moveTo(in_heng1_start.x, in_heng1_start.y + start_style.start_style_decorator_height)
-    pen.lineTo(in_heng1_start.x + start_style.start_style_decorator_width, in_heng1_start.y + start_style.start_style_decorator_height)
-    pen.quadraticBezierTo(
-      in_heng1_start.x + start_style.start_style_decorator_width,
-      in_heng1_start.y,
-      in_heng1_start.x + start_style.start_style_decorator_width + start_style.start_style_decorator_radius,
-      in_heng1_start.y,
-    )
-  }
-  // 绘制内侧横1折1圆角
-  pen.lineTo(in_radius_start_heng1_zhe1.x, in_radius_start_heng1_zhe1.y)
-  pen.quadraticBezierTo(in_corner_heng1_zhe1.x, in_corner_heng1_zhe1.y, in_radius_end_heng1_zhe1.x, in_radius_end_heng1_zhe1.y)
-  // 绘制内侧折1
-  pen.lineTo(in_corner_zhe1_heng2.x, in_corner_zhe1_heng2.y)
-  // 绘制内侧横2折2圆角
-  pen.lineTo(in_radius_start_heng2_zhe2.x, in_radius_start_heng2_zhe2.y)
-  pen.quadraticBezierTo(in_corner_heng2_zhe2.x, in_corner_heng2_zhe2.y, in_radius_end_heng2_zhe2.x, in_radius_end_heng2_zhe2.y)
-  // 绘制内侧折2
-  pen.lineTo(in_zhe2_end.x, in_zhe2_end.y)
-
-  // 绘制轮廓连接线
-  pen.lineTo(out_zhe2_end.x, out_zhe2_end.y)
-
-  // 绘制右侧（外侧）轮廓
-  if (bending_degree > 1 && turn_style_type === 0) {
-    // 绘制外侧折2
-    pen.lineTo(out_radius_end_heng2_zhe2.x, out_radius_end_heng2_zhe2.y)
-    // 绘制外侧横2折2圆角
-    pen.quadraticBezierTo(out_corner_heng2_zhe2.x, out_corner_heng2_zhe2.y, out_radius_start_heng2_zhe2.x, out_radius_start_heng2_zhe2.y)
-    // 绘制外侧折1
-    pen.lineTo(out_corner_zhe1_heng2.x, out_corner_zhe1_heng2.y)
-    // 绘制外侧横1折1圆角
-    pen.lineTo(out_radius_end_heng1_zhe1.x, out_radius_end_heng1_zhe1.y)
-    pen.quadraticBezierTo(out_corner_heng1_zhe1.x, out_corner_heng1_zhe1.y, out_radius_start_heng1_zhe1.x, out_radius_start_heng1_zhe1.y)
-  } else if (turn_style_type === 0) {
-    // 默认转角样式
-    // 绘制外侧折2
-    pen.lineTo(out_corner_heng2_zhe2_down.x, out_corner_heng2_zhe2_down.y)
-    // 绘制外侧横2折2圆角
-    pen.lineTo(out_corner_heng2_zhe2_up.x, out_corner_heng2_zhe2_up.y)
-    // 绘制外侧折1
-    pen.lineTo(out_corner_zhe1_heng2.x, out_corner_zhe1_heng2.y)
-    // 绘制外侧横1折1转角
-    pen.lineTo(out_corner_heng1_zhe1_down.x, out_corner_heng1_zhe1_down.y)
-    pen.lineTo(out_corner_heng1_zhe1_up.x, out_corner_heng1_zhe1_up.y)
-  } else if (turn_style_type === 1) {
-    // 转角样式1
-    // 绘制外侧折2
-    pen.lineTo(turn_data_heng2_zhe2.turn_start_2.x, turn_data_heng2_zhe2.turn_start_2.y)
-    // 绘制外侧横2折2转角
-    pen.quadraticBezierTo(turn_data_heng2_zhe2.turn_control_2.x, turn_data_heng2_zhe2.turn_control_2.y, turn_data_heng2_zhe2.turn_end_2.x, turn_data_heng2_zhe2.turn_end_2.y)
-    pen.lineTo(turn_data_heng2_zhe2.turn_end_1.x, turn_data_heng2_zhe2.turn_end_1.y)
-    pen.quadraticBezierTo(turn_data_heng2_zhe2.turn_control_1.x, turn_data_heng2_zhe2.turn_control_1.y, turn_data_heng2_zhe2.turn_start_1.x, turn_data_heng2_zhe2.turn_start_1.y)
-    // 绘制外侧折1
-    pen.lineTo(out_corner_zhe1_heng2.x, out_corner_zhe1_heng2.y)
-    // 绘制外侧横1折1转角
-    pen.lineTo(turn_data_heng1_zhe1.turn_start_2.x, turn_data_heng1_zhe1.turn_start_2.y)
-    pen.quadraticBezierTo(turn_data_heng1_zhe1.turn_control_2.x, turn_data_heng1_zhe1.turn_control_2.y, turn_data_heng1_zhe1.turn_end_2.x, turn_data_heng1_zhe1.turn_end_2.y)
-    pen.lineTo(turn_data_heng1_zhe1.turn_end_1.x, turn_data_heng1_zhe1.turn_end_1.y)
-    pen.quadraticBezierTo(turn_data_heng1_zhe1.turn_control_1.x, turn_data_heng1_zhe1.turn_control_1.y, turn_data_heng1_zhe1.turn_start_1.x, turn_data_heng1_zhe1.turn_start_1.y)
-  }
-  if (start_style_type === 0) {
-    // 无起笔样式
-    pen.lineTo(out_heng1_start.x, out_heng1_start.y)
-  } else if (start_style_type === 1) {
-    // 起笔上下凸起长方形
-    pen.lineTo(out_heng1_start.x + start_style.start_style_decorator_width, out_heng1_start.y)
-    pen.lineTo(out_heng1_start.x + start_style.start_style_decorator_width, out_heng1_start.y - start_style.start_style_decorator_height)
-    pen.lineTo(out_heng1_start.x, out_heng1_start.y - start_style.start_style_decorator_height)
-  } else if (start_style_type === 2) {
-    // 起笔上下凸起长方形，长方形内侧转角为圆角
-    pen.lineTo(out_heng1_start.x + start_style.start_style_decorator_width + start_style.start_style_decorator_radius, out_heng1_start.y)
-    pen.quadraticBezierTo(
-      out_heng1_start.x + start_style.start_style_decorator_width,
-      out_heng1_start.y,
-      out_heng1_start.x + start_style.start_style_decorator_width,
-      out_heng1_start.y - start_style.start_style_decorator_height,
-    )
-    pen.lineTo(out_heng1_start.x, out_heng1_start.y - start_style.start_style_decorator_height)
-  }
-
-  // 绘制轮廓连接线
-  if (start_style_type === 0) {
-    // 无起笔样式
-    pen.lineTo(in_heng1_start.x, in_heng1_start.y)
-  } else if (start_style_type === 1) {
-    // 起笔上下凸起长方形
-    pen.lineTo(in_heng1_start.x, in_heng1_start.y + start_style.start_style_decorator_height)
-  } else if (start_style_type === 2) {
-    // 起笔上下凸起长方形，长方形内侧转角为圆角
-    pen.lineTo(in_heng1_start.x, in_heng1_start.y + start_style.start_style_decorator_height)
+  const w = weight
+  const sv = start_style_value
+  const ev = end_style_value
+  const norm = (x, y) => { const l = Math.sqrt(x * x + y * y) || 1; return { x: x / l, y: y / l } }
+  const offsetOutline = (pts, halfW) => {
+    const top = []
+    const bottom = []
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i]
+      const prev = pts[Math.max(0, i - 1)]
+      const next = pts[Math.min(pts.length - 1, i + 1)]
+      const tx = next.x - prev.x
+      const ty = next.y - prev.y
+      const tl = Math.sqrt(tx * tx + ty * ty) || 1
+      const nx = -ty / tl
+      const ny = tx / tl
+      const hw = typeof halfW === 'function' ? halfW(i) : halfW
+      top.push({ x: p.x + nx * hw, y: p.y + ny * hw })
+      bottom.push({ x: p.x - nx * hw, y: p.y - ny * hw })
+    }
+    return { top, bottom }
   }
 
 
-  // // 按顺时针方向绘制轮廓
-  // // 绘制右侧（外侧）轮廓
-  // if (start_style_type === 0) {
-  //   // 无起笔样式
-  //   pen.moveTo(out_heng1_start.x, out_heng1_start.y)
-  // } else if (start_style_type === 1) {
-  //   // 起笔上下凸起长方形
-  //   pen.moveTo(out_heng1_start.x, out_heng1_start.y - start_style.start_style_decorator_height)
-  //   pen.lineTo(out_heng1_start.x + start_style.start_style_decorator_width, out_heng1_start.y - start_style.start_style_decorator_height)
-  //   pen.lineTo(out_heng1_start.x + start_style.start_style_decorator_width, out_heng1_start.y)
-  // } else if (start_style_type === 2) {
-  //   // 起笔上下凸起长方形，长方形内侧转角为圆角
-  //   pen.moveTo(out_heng1_start.x, out_heng1_start.y - start_style.start_style_decorator_height)
-  //   pen.lineTo(out_heng1_start.x + start_style.start_style_decorator_width, out_heng1_start.y - start_style.start_style_decorator_height)
-  //   pen.quadraticBezierTo(
-  //     out_heng1_start.x + start_style.start_style_decorator_width,
-  //     out_heng1_start.y,
-  //     out_heng1_start.x + start_style.start_style_decorator_width + start_style.start_style_decorator_radius,
-  //     out_heng1_start.y,
-  //   )
-  // }
-  // if (bending_degree > 1 && turn_style_type === 0) {
-  //   // 绘制外侧横1折1圆角
-  //   pen.lineTo(out_radius_start_heng1_zhe1.x, out_radius_start_heng1_zhe1.y)
-  //   pen.quadraticBezierTo(out_corner_heng1_zhe1.x, out_corner_heng1_zhe1.y, out_radius_end_heng1_zhe1.x, out_radius_end_heng1_zhe1.y)
-  //   // 绘制外侧折1
-  //   pen.lineTo(out_corner_zhe1_heng2.x, out_corner_zhe1_heng2.y)
-  //   // 绘制外侧横2折2圆角
-  //   pen.lineTo(out_radius_start_heng2_zhe2.x, out_radius_start_heng2_zhe2.y)
-  //   pen.quadraticBezierTo(out_corner_heng2_zhe2.x, out_corner_heng2_zhe2.y, out_radius_end_heng2_zhe2.x, out_radius_end_heng2_zhe2.y)
-  //   // 绘制外侧折2
-  //   pen.lineTo(out_zhe2_end.x, out_zhe2_end.y)
-  // } else if (turn_style_type === 0) {
-  //   // 默认转角样式
-  //   // 绘制外侧横1折1转角
-  //   pen.lineTo(out_corner_heng1_zhe1_up.x, out_corner_heng1_zhe1_up.y)
-  //   pen.lineTo(out_corner_heng1_zhe1_down.x, out_corner_heng1_zhe1_down.y)
-  //   // 绘制外侧折1
-  //   pen.lineTo(out_corner_zhe1_heng2.x, out_corner_zhe1_heng2.y)
-  //   // 绘制外侧横2折2转角
-  //   pen.lineTo(out_corner_heng2_zhe2_up.x, out_corner_heng2_zhe2_up.y)
-  //   pen.lineTo(out_corner_heng2_zhe2_down.x, out_corner_heng2_zhe2_down.y)
-  //   // 绘制外侧折2
-  //   pen.lineTo(out_zhe2_end.x, out_zhe2_end.y)
-  // } else if (turn_style_type === 1) {
-  //   // 转角样式1
-  //   // 绘制外侧横1折1转角
-  //   pen.lineTo(turn_data_heng1_zhe1.turn_start_1.x, turn_data_heng1_zhe1.turn_start_1.y)
-  //   pen.quadraticBezierTo(turn_data_heng1_zhe1.turn_control_1.x, turn_data_heng1_zhe1.turn_control_1.y, turn_data_heng1_zhe1.turn_end_1.x, turn_data_heng1_zhe1.turn_end_1.y)
-  //   pen.lineTo(turn_data_heng1_zhe1.turn_end_2.x, turn_data_heng1_zhe1.turn_end_2.y)
-  //   pen.quadraticBezierTo(turn_data_heng1_zhe1.turn_control_2.x, turn_data_heng1_zhe1.turn_control_2.y, turn_data_heng1_zhe1.turn_start_2.x, turn_data_heng1_zhe1.turn_start_2.y)
-  //   // 绘制外侧折1
-  //   pen.lineTo(out_corner_zhe1_heng2.x, out_corner_zhe1_heng2.y)
-  //   // 绘制外侧横2折2转角
-  //   pen.lineTo(turn_data_heng2_zhe2.turn_start_1.x, turn_data_heng2_zhe2.turn_start_1.y)
-  //   pen.quadraticBezierTo(turn_data_heng2_zhe2.turn_control_1.x, turn_data_heng2_zhe2.turn_control_1.y, turn_data_heng2_zhe2.turn_end_1.x, turn_data_heng2_zhe2.turn_end_1.y)
-  //   pen.lineTo(turn_data_heng2_zhe2.turn_end_2.x, turn_data_heng2_zhe2.turn_end_2.y)
-  //   pen.quadraticBezierTo(turn_data_heng2_zhe2.turn_control_2.x, turn_data_heng2_zhe2.turn_control_2.y, turn_data_heng2_zhe2.turn_start_2.x, turn_data_heng2_zhe2.turn_start_2.y)
-  //   // 绘制外侧折2
-  //   pen.lineTo(out_zhe2_end.x, out_zhe2_end.y)
-  // }
+  const isCutStart = start_style_type === 4 || start_style_type === 5 || start_style_type === 6
+  const isCutEnd = end_style_type === 4 || end_style_type === 5 || end_style_type === 6
+  const isDecorStart = start_style_type === 1 || start_style_type === 2
+  const isBendStart = start_style_type === 3
+  const isDecorEnd = end_style_type === 1 || end_style_type === 2
 
-  // // 绘制轮廓连接线
-  // pen.lineTo(in_zhe2_end.x, in_zhe2_end.y)
+  // 横1起笔变量（横 out=上，in=下）
+  const sx = out_heng1_start.x
+  const sy_top = out_heng1_start.y
+  const sy_bottom = in_heng1_start.y
+  // 折2收笔变量：切线（指向收笔端）与 out 法向（in→out）
+  const zhe2_t = norm(zhe2_end.x - zhe2_start.x, zhe2_end.y - zhe2_start.y)
+  const zhe2_n = norm(out_zhe2_end.x - in_zhe2_end.x, out_zhe2_end.y - in_zhe2_end.y)
+  const in_pt = { x: in_zhe2_end.x, y: in_zhe2_end.y }
+  const out_pt = { x: out_zhe2_end.x, y: out_zhe2_end.y }
 
-  // // 绘制左侧（内侧）轮廓
-  // // 绘制内侧横2折2圆角
-  // pen.lineTo(in_radius_end_heng2_zhe2.x, in_radius_end_heng2_zhe2.y)
-  // pen.quadraticBezierTo(in_corner_heng2_zhe2.x, in_corner_heng2_zhe2.y, in_radius_start_heng2_zhe2.x, in_radius_start_heng2_zhe2.y)
-  // // 绘制内侧折2
-  // pen.lineTo(in_corner_zhe1_heng2.x, in_corner_zhe1_heng2.y)
-  // // 绘制内侧横1折1圆角
-  // pen.lineTo(in_radius_end_heng1_zhe1.x, in_radius_end_heng1_zhe1.y)
-  // pen.quadraticBezierTo(in_corner_heng1_zhe1.x, in_corner_heng1_zhe1.y, in_radius_start_heng1_zhe1.x, in_radius_start_heng1_zhe1.y)
-  // if (start_style_type === 0) {
-  //   // 无起笔样式
-  //   pen.lineTo(in_heng1_start.x, in_heng1_start.y)
-  // } else if (start_style_type === 1) {
-  //   // 起笔上下凸起长方形
-  //   pen.lineTo(in_heng1_start.x + start_style.start_style_decorator_width, in_heng1_start.y)
-  //   pen.lineTo(in_heng1_start.x + start_style.start_style_decorator_width, in_heng1_start.y + start_style.start_style_decorator_height)
-  //   pen.lineTo(in_heng1_start.x, in_heng1_start.y + start_style.start_style_decorator_height)
-  // } else if (start_style_type === 2) {
-  //   // 起笔上下凸起长方形，长方形内侧转角为圆角
-  //   pen.lineTo(
-  //     in_heng1_start.x + start_style.start_style_decorator_width + start_style.start_style_decorator_radius,
-  //     in_heng1_start.y,
-  //   )
-  //   pen.quadraticBezierTo(
-  //     in_heng1_start.x + start_style.start_style_decorator_width,
-  //     in_heng1_start.y,
-  //     in_heng1_start.x + start_style.start_style_decorator_width,
-  //     in_heng1_start.y + start_style.start_style_decorator_height,
-  //   )
-  //   pen.lineTo(in_heng1_start.x, in_heng1_start.y + start_style.start_style_decorator_height)
-  // }
+  // 横1起笔切角（复用横.js：下切角/下圆角/棱形）
+  const drawStartCut = () => {
+    const t = start_style_type
+    const v = Math.max(0, sv)
+    if (t === 4) {
+      const cutW = w * 1.3
+      const overshoot = v * w * 0.4
+      const arcW = w * 0.4
+      pen.lineTo(sx + cutW, sy_bottom + overshoot)
+      pen.quadraticBezierTo(sx + cutW + arcW * 0.5, sy_bottom + overshoot * 0.2, sx + cutW + arcW, sy_bottom)
+    } else if (t === 5) {
+      const cutW = w * 1.3
+      const overshoot = w * (0.2 + 0.15 * v)
+      const back = w * 0.5
+      pen.bezierTo(sx, sy_top + w * 0.7, sx + cutW * 0.6, sy_bottom + overshoot, sx + cutW, sy_bottom + overshoot)
+      pen.quadraticBezierTo(sx + cutW + back * 0.5, sy_bottom + overshoot, sx + cutW + back, sy_bottom)
+    } else if (t === 6) {
+      const bodyX = sx + w * 2.0
+      const leftDx = w * 0.3
+      const topSlant = w * 0.2 * v
+      const bottomSlant = topSlant
+      const d = 10
+      const C = { x: sx, y: sy_top - topSlant }
+      const F = { x: sx + leftDx, y: sy_bottom + bottomSlant }
+      const topDir = norm(bodyX - sx, topSlant)
+      const leftDir = norm(leftDx, F.y - C.y)
+      const bottomDir = norm(bodyX - F.x, -bottomSlant)
+      const A = { x: C.x + leftDir.x * d, y: C.y + leftDir.y * d }
+      const B = { x: C.x + topDir.x * d, y: C.y + topDir.y * d }
+      const D = { x: F.x - leftDir.x * d, y: F.y - leftDir.y * d }
+      const E = { x: F.x + bottomDir.x * d, y: F.y + bottomDir.y * d }
+      pen.lineTo(B.x, B.y)
+      pen.lineTo(A.x, A.y)
+      pen.lineTo(D.x, D.y)
+      pen.lineTo(E.x, E.y)
+      pen.lineTo(bodyX, sy_bottom)
+    }
+  }
 
-  // // 绘制轮廓连接线
-  // if (start_style_type === 0) {
-  //   // 无起笔样式
-  //   pen.lineTo(out_heng1_start.x, out_heng1_start.y)
-  // } else if (start_style_type === 1) {
-  //   // 起笔上下凸起长方形
-  //   pen.lineTo(out_heng1_start.x, out_heng1_start.y - start_style.start_style_decorator_height)
-  // } else if (start_style_type === 2) {
-  //   // 起笔上下凸起长方形，长方形内侧转角为圆角
-  //   pen.lineTo(out_heng1_start.x, out_heng1_start.y - start_style.start_style_decorator_height)
-  // }
+  // 折2收笔切角（沿折2切线/法向，棱形尖朝 in）
+  const drawEndCut = () => {
+    const t = end_style_type
+    const v = Math.max(0, ev)
+    if (t === 4) {
+      const cutW = w * 1.3
+      const overshoot = v * w * 0.4
+      const arcW = w * 0.4
+      pen.lineTo(out_pt.x + zhe2_n.x * overshoot - zhe2_t.x * cutW, out_pt.y + zhe2_n.y * overshoot - zhe2_t.y * cutW)
+      pen.quadraticBezierTo(out_pt.x + zhe2_n.x * (overshoot * 0.2) - zhe2_t.x * (cutW + arcW * 0.5), out_pt.y + zhe2_n.y * (overshoot * 0.2) - zhe2_t.y * (cutW + arcW * 0.5), out_pt.x - zhe2_t.x * (cutW + arcW), out_pt.y - zhe2_t.y * (cutW + arcW))
+    } else if (t === 5) {
+      const cutW = w * 1.3
+      const overshoot = w * (0.2 + 0.15 * v)
+      const back = w * 0.5
+      pen.bezierTo(in_pt.x + zhe2_n.x * (w * 0.7), in_pt.y + zhe2_n.y * (w * 0.7), out_pt.x + zhe2_n.x * overshoot - zhe2_t.x * (cutW * 0.6), out_pt.y + zhe2_n.y * overshoot - zhe2_t.y * (cutW * 0.6), out_pt.x + zhe2_n.x * overshoot - zhe2_t.x * cutW, out_pt.y + zhe2_n.y * overshoot - zhe2_t.y * cutW)
+      pen.quadraticBezierTo(out_pt.x + zhe2_n.x * overshoot - zhe2_t.x * (cutW + back * 0.5), out_pt.y + zhe2_n.y * overshoot - zhe2_t.y * (cutW + back * 0.5), out_pt.x - zhe2_t.x * (cutW + back), out_pt.y - zhe2_t.y * (cutW + back))
+    } else if (t === 6) {
+      const offsetD = w * 0.3
+      const sideSlant = w * 0.2 * v
+      const d = 10
+      const C = { x: in_pt.x - zhe2_n.x * sideSlant, y: in_pt.y - zhe2_n.y * sideSlant }
+      const F = { x: out_pt.x + zhe2_n.x * sideSlant - zhe2_t.x * offsetD, y: out_pt.y + zhe2_n.y * sideSlant - zhe2_t.y * offsetD }
+      const dirC2Body = norm(zhe2_n.x * sideSlant - zhe2_t.x * (w * 2.0), zhe2_n.y * sideSlant - zhe2_t.y * (w * 2.0))
+      const dirC2F = norm(zhe2_n.x * (w + 2 * sideSlant) - zhe2_t.x * offsetD, zhe2_n.y * (w + 2 * sideSlant) - zhe2_t.y * offsetD)
+      const dirF2Body = norm(-zhe2_n.x * sideSlant - zhe2_t.x * (w * 2.0 - offsetD), -zhe2_n.y * sideSlant - zhe2_t.y * (w * 2.0 - offsetD))
+      const A = { x: C.x + dirC2F.x * d, y: C.y + dirC2F.y * d }
+      const B = { x: C.x + dirC2Body.x * d, y: C.y + dirC2Body.y * d }
+      const D = { x: F.x - dirC2F.x * d, y: F.y - dirC2F.y * d }
+      const E = { x: F.x + dirF2Body.x * d, y: F.y + dirF2Body.y * d }
+      pen.lineTo(in_pt.x - zhe2_t.x * (w * 2.0), in_pt.y - zhe2_t.y * (w * 2.0))
+      pen.lineTo(B.x, B.y)
+      pen.lineTo(A.x, A.y)
+      pen.lineTo(D.x, D.y)
+      pen.lineTo(E.x, E.y)
+      pen.lineTo(out_pt.x - zhe2_t.x * (w * 2.0), out_pt.y - zhe2_t.y * (w * 2.0))
+    }
+  }
+
+  // 起笔下点（横1下边左端），切角起时为切角终点
+  const startBottomPoint = () => {
+    if (start_style_type === 4) return { x: sx + w * 1.7, y: sy_bottom }
+    if (start_style_type === 5) return { x: sx + w * 1.8, y: sy_bottom }
+    if (start_style_type === 6) return { x: sx + w * 2.0, y: sy_bottom }
+    if (isDecorStart) return { x: sx + start_style.decorator_len, y: sy_bottom }
+    return { x: sx, y: sy_bottom }
+  }
+  // 起笔上点（横1上边左端），棱形切角起时为主体连接点
+  const startTopPoint = () => {
+    if (start_style_type === 6) return { x: sx + w * 2.0, y: sy_top }
+    return { x: sx, y: sy_top }
+  }
+  // 收笔右点（折2 out 轮廓下端），棱形切角收时为主体连接点
+  const endRightPoint = () => {
+    if (end_style_type === 6) return { x: out_pt.x - zhe2_t.x * w * 2.0, y: out_pt.y - zhe2_t.y * w * 2.0 }
+    return { x: out_pt.x, y: out_pt.y }
+  }
+
+  // 绘制内侧轮廓（横1 in 边 → 转角 → 折1 → 转角 → 横2 → 转角 → 折2 in 边）
+  const drawInnerToEnd = () => {
+    pen.lineTo(in_radius_start_heng1_zhe1.x, in_radius_start_heng1_zhe1.y)
+    pen.quadraticBezierTo(in_corner_heng1_zhe1.x, in_corner_heng1_zhe1.y, in_radius_end_heng1_zhe1.x, in_radius_end_heng1_zhe1.y)
+    pen.lineTo(in_corner_zhe1_heng2.x, in_corner_zhe1_heng2.y)
+    pen.lineTo(in_radius_start_heng2_zhe2.x, in_radius_start_heng2_zhe2.y)
+    pen.quadraticBezierTo(in_corner_heng2_zhe2.x, in_corner_heng2_zhe2.y, in_radius_end_heng2_zhe2.x, in_radius_end_heng2_zhe2.y)
+    pen.lineTo(in_zhe2_end.x, in_zhe2_end.y)
+  }
+
+  // 绘制外侧轮廓（折2 out 边 → 转角 → 横2 → 转角 → 折1 → 转角 → 横1 out 边）
+  const drawOuterToStart = () => {
+    if (bending_degree > 1 && turn_style_type === 0) {
+      pen.lineTo(out_radius_end_heng2_zhe2.x, out_radius_end_heng2_zhe2.y)
+      pen.quadraticBezierTo(out_corner_heng2_zhe2.x, out_corner_heng2_zhe2.y, out_radius_start_heng2_zhe2.x, out_radius_start_heng2_zhe2.y)
+      pen.lineTo(out_corner_zhe1_heng2.x, out_corner_zhe1_heng2.y)
+      pen.lineTo(out_radius_end_heng1_zhe1.x, out_radius_end_heng1_zhe1.y)
+      pen.quadraticBezierTo(out_corner_heng1_zhe1.x, out_corner_heng1_zhe1.y, out_radius_start_heng1_zhe1.x, out_radius_start_heng1_zhe1.y)
+    } else if (turn_style_type === 0) {
+      pen.lineTo(out_corner_heng2_zhe2_down.x, out_corner_heng2_zhe2_down.y)
+      pen.lineTo(out_corner_heng2_zhe2_up.x, out_corner_heng2_zhe2_up.y)
+      pen.lineTo(out_corner_zhe1_heng2.x, out_corner_zhe1_heng2.y)
+      pen.lineTo(out_corner_heng1_zhe1_down.x, out_corner_heng1_zhe1_down.y)
+      pen.lineTo(out_corner_heng1_zhe1_up.x, out_corner_heng1_zhe1_up.y)
+    } else if (turn_style_type === 1) {
+      pen.lineTo(turn_data_heng2_zhe2.turn_start_2.x, turn_data_heng2_zhe2.turn_start_2.y)
+      pen.quadraticBezierTo(turn_data_heng2_zhe2.turn_control_2.x, turn_data_heng2_zhe2.turn_control_2.y, turn_data_heng2_zhe2.turn_end_2.x, turn_data_heng2_zhe2.turn_end_2.y)
+      pen.lineTo(turn_data_heng2_zhe2.turn_end_1.x, turn_data_heng2_zhe2.turn_end_1.y)
+      pen.quadraticBezierTo(turn_data_heng2_zhe2.turn_control_1.x, turn_data_heng2_zhe2.turn_control_1.y, turn_data_heng2_zhe2.turn_start_1.x, turn_data_heng2_zhe2.turn_start_1.y)
+      pen.lineTo(out_corner_zhe1_heng2.x, out_corner_zhe1_heng2.y)
+      pen.lineTo(turn_data_heng1_zhe1.turn_start_2.x, turn_data_heng1_zhe1.turn_start_2.y)
+      pen.quadraticBezierTo(turn_data_heng1_zhe1.turn_control_2.x, turn_data_heng1_zhe1.turn_control_2.y, turn_data_heng1_zhe1.turn_end_2.x, turn_data_heng1_zhe1.turn_end_2.y)
+      pen.lineTo(turn_data_heng1_zhe1.turn_end_1.x, turn_data_heng1_zhe1.turn_end_1.y)
+      pen.quadraticBezierTo(turn_data_heng1_zhe1.turn_control_1.x, turn_data_heng1_zhe1.turn_control_1.y, turn_data_heng1_zhe1.turn_start_1.x, turn_data_heng1_zhe1.turn_start_1.y)
+    }
+  }
+
+  // 起笔内侧装饰（横1 in 边，凸笔包裹）
+  const drawStartDecorInner = () => {
+    pen.moveTo(sx, sy_bottom + start_style.decorator_side)
+    pen.lineTo(sx + start_style.decorator_len, sy_bottom + start_style.decorator_side)
+    if (start_style_type === 2) pen.quadraticBezierTo(sx + start_style.decorator_len, sy_bottom, sx + start_style.decorator_len + start_style.decorator_radius, sy_bottom)
+    else pen.lineTo(sx + start_style.decorator_len, sy_bottom)
+  }
+  // 起笔外侧装饰（横1 out 边，凸笔包裹）
+  const drawStartDecorOuter = () => {
+    const topInX = start_style_type === 2 ? sx + start_style.decorator_len + start_style.decorator_radius : sx + start_style.decorator_len
+    pen.lineTo(topInX, sy_top)
+    if (start_style_type === 2) pen.quadraticBezierTo(sx + start_style.decorator_len, sy_top, sx + start_style.decorator_len, sy_top - start_style.decorator_side)
+    else pen.lineTo(sx + start_style.decorator_len, sy_top - start_style.decorator_side)
+    pen.lineTo(sx, sy_top - start_style.decorator_side)
+    pen.lineTo(sx, sy_bottom + start_style.decorator_side)
+  }
+  // 收笔装饰（折2下端，凸笔包裹，沿折2切线/法向）
+  const drawEndDecor = () => {
+    const eL = end_style.decorator_len
+    const eS = end_style.decorator_side
+    const eR = end_style_type === 2 ? end_style.decorator_radius : 0
+    const inStartOffset = end_style_type === 2 ? eL + eR : eL
+    const inStart = { x: in_pt.x - zhe2_t.x * inStartOffset, y: in_pt.y - zhe2_t.y * inStartOffset }
+    const inTop = { x: in_pt.x - zhe2_n.x * eS - zhe2_t.x * eL, y: in_pt.y - zhe2_n.y * eS - zhe2_t.y * eL }
+    const inBottom = { x: in_pt.x - zhe2_n.x * eS, y: in_pt.y - zhe2_n.y * eS }
+    const outBottom = { x: out_pt.x + zhe2_n.x * eS, y: out_pt.y + zhe2_n.y * eS }
+    const outTop = { x: out_pt.x + zhe2_n.x * eS - zhe2_t.x * eL, y: out_pt.y + zhe2_n.y * eS - zhe2_t.y * eL }
+    const inCtl = { x: in_pt.x - zhe2_t.x * eL, y: in_pt.y - zhe2_t.y * eL }
+    const outCtl = { x: out_pt.x - zhe2_t.x * eL, y: out_pt.y - zhe2_t.y * eL }
+    const outEnd = { x: out_pt.x - zhe2_t.x * (eL + eR), y: out_pt.y - zhe2_t.y * (eL + eR) }
+    pen.lineTo(inStart.x, inStart.y)
+    if (end_style_type === 2) {
+      pen.quadraticBezierTo(inCtl.x, inCtl.y, inTop.x, inTop.y)
+      pen.lineTo(inBottom.x, inBottom.y)
+      pen.lineTo(outBottom.x, outBottom.y)
+      pen.lineTo(outTop.x, outTop.y)
+      pen.quadraticBezierTo(outCtl.x, outCtl.y, outEnd.x, outEnd.y)
+    } else {
+      pen.lineTo(inTop.x, inTop.y)
+      pen.lineTo(inBottom.x, inBottom.y)
+      pen.lineTo(outBottom.x, outBottom.y)
+      pen.lineTo(outTop.x, outTop.y)
+      pen.lineTo(outEnd.x, outEnd.y)
+    }
+  }
+
+  // 弯笔起笔分支：骨架弯曲 + offsetOutline 描边
+  if (isBendStart) {
+    const bendParam = (v) => { const dir = v < 0 ? -1 : 1; const mag = Math.abs(v); const bend = Math.min(mag, 1); return { dir, bend } }
+    const sP = bendParam(sv)
+    const sDy = w * 0.4 * sP.bend * sP.dir
+    const sExt = w * 0.8 * sP.bend
+    const N = 20
+    const pts = []
+    const junc_s = { x: skelStart.x + sExt, y: skelStart.y }
+    const startPt = { x: skelStart.x - w * 0.5, y: skelStart.y + sDy }
+    const p0 = startPt
+    const p1 = { x: startPt.x + sDy * sP.dir, y: skelStart.y }
+    const p2 = { x: junc_s.x - w * 0.3, y: skelStart.y }
+    const p3 = junc_s
+    for (let i = 0; i <= N; i++) { const t = i / N; const mt = 1 - t; pts.push({ x: mt*mt*mt*p0.x + 3*mt*mt*t*p1.x + 3*mt*t*t*p2.x + t*t*t*p3.x, y: mt*mt*mt*p0.y + 3*mt*mt*t*p1.y + 3*mt*t*t*p2.y + t*t*t*p3.y }) }
+    const { top, bottom } = offsetOutline(pts, w / 2)
+    pen.moveTo(top[0].x, top[0].y)
+    for (let i = 1; i < top.length; i++) pen.lineTo(top[i].x, top[i].y)
+    drawInnerToEnd()
+    if (isCutEnd) drawEndCut()
+    else if (isDecorEnd) drawEndDecor()
+    else pen.lineTo(out_pt.x, out_pt.y)
+    drawOuterToStart()
+    pen.lineTo(bottom[bottom.length - 1].x, bottom[bottom.length - 1].y)
+    for (let i = bottom.length - 2; i >= 0; i--) pen.lineTo(bottom[i].x, bottom[i].y)
+    pen.closePath()
+    return [ pen ]
+  }
+
+  if (isDecorStart || isDecorEnd) {
+    // 凸笔（1/2）分支
+    if (isDecorStart) {
+      drawStartDecorInner()
+    } else {
+      pen.moveTo(startBottomPoint().x, startBottomPoint().y)
+    }
+    drawInnerToEnd()
+    if (isDecorEnd) {
+      drawEndDecor()
+    } else if (isCutEnd) {
+      drawEndCut()
+    } else {
+      pen.lineTo(out_pt.x, out_pt.y)
+    }
+    drawOuterToStart()
+    if (isDecorStart) {
+      drawStartDecorOuter()
+    } else if (isCutStart) {
+      const st = startTopPoint()
+      pen.lineTo(st.x, st.y)
+      drawStartCut()
+    } else {
+      pen.lineTo(sx, sy_bottom)
+    }
+  } else {
+    // 无凸笔分支（含切角 4/5/6）
+    const sb = startBottomPoint()
+    const st = startTopPoint()
+    const er = endRightPoint()
+    pen.moveTo(sb.x, sb.y)
+    drawInnerToEnd()
+    if (isCutEnd) drawEndCut()
+    else pen.lineTo(out_pt.x, out_pt.y)
+    drawOuterToStart()
+    pen.lineTo(st.x, st.y)
+    if (isCutStart) drawStartCut()
+    else pen.lineTo(sx, sy_bottom)
+  }
 
   pen.closePath()
   return [ pen ]
