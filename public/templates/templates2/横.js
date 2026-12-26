@@ -230,15 +230,9 @@ const getComponents = (skeleton, global_params) => {
   const pen = new FP.PenComponent()
   pen.beginPath()
 
-  const sx = out_heng_start.x
-  const ex = out_heng_end.x
-  const sy_top = out_heng_start.y
-  const sy_bottom = in_heng_start.y
   const w = weight
   const sv = start_style_value
   const ev = end_style_value
-  const skx = skelStart.x
-  const sky = skelStart.y
 
   const offsetOutline = (pts, halfW) => {
     const top = []
@@ -264,6 +258,19 @@ const getComponents = (skeleton, global_params) => {
     return { x: x / len, y: y / len }
   }
 
+  // 横的切线（向右）与法向（向上，out=上、in=下）
+  const heng_t = norm(skelEnd.x - skelStart.x, skelEnd.y - skelStart.y)
+  const heng_n = norm(out_heng_start.x - in_heng_start.x, out_heng_start.y - in_heng_start.y)
+  // 把「沿 +x 偏移 dx」「沿 +y(向下) 偏移 dy」映射为沿切线/法向的向量偏移
+  const hoff = (base, dx, dy) => ({
+    x: base.x + heng_t.x * dx - heng_n.x * dy,
+    y: base.y + heng_t.y * dx - heng_n.y * dy,
+  })
+  // 把「方向 (dx, dy)」（dx 向右、dy 向下）旋转到切线/法向坐标系
+  const hdir = (dx, dy) => norm(heng_t.x * dx - heng_n.x * dy, heng_t.y * dx - heng_n.y * dy)
+  // hoff 的展开数组形式（用于 pen.lineTo/quadraticBezierTo/bezierTo 参数展开）
+  const hp = (base, dx, dy) => { const p = hoff(base, dx, dy); return [p.x, p.y] }
+
   // 起笔/收笔是否为切角（4/5/6）、凸笔（1/2）、弯笔（3）
   const isCutStart = start_style_type === 4 || start_style_type === 5 || start_style_type === 6
   const isCutEnd = end_style_type === 4 || end_style_type === 5 || end_style_type === 6
@@ -271,8 +278,137 @@ const getComponents = (skeleton, global_params) => {
   const isDecorEnd = end_style_type === 1 || end_style_type === 2
   const isBendStart = start_style_type === 3
   const isBendEnd = end_style_type === 3
+  // 切角(7)/圆形(8) 起笔/收笔样式
+  const isQjStart = start_style_type === 7
+  const isQjEnd = end_style_type === 7
+  const isCircleStart = start_style_type === 8
+  const isCircleEnd = end_style_type === 8
 
-  // 切角起笔（左边缘，上 → 下），从 (sx, sy_top) 到切角终点
+  const circlePens = []
+  const qjRad = (deg) => (deg * Math.PI) / 180
+  const qjNorm = (v) => { const l = Math.sqrt(v.x * v.x + v.y * v.y) || 1; return { x: v.x / l, y: v.y / l } }
+  const qjBend = (p0, p1, curvature, center, side) => {
+    const mid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 }
+    const d = qjNorm({ x: p1.x - p0.x, y: p1.y - p0.y })
+    let n = { x: -d.y, y: d.x }
+    const out = qjNorm({ x: mid.x - center.x, y: mid.y - center.y })
+    if (n.x * out.x + n.y * out.y < 0) n = { x: -n.x, y: -n.y }
+    return { x: mid.x + curvature * side * 0.5 * n.x, y: mid.y + curvature * side * 0.5 * n.y }
+  }
+
+  // 切角方形(7) 起笔：中心 = skelStart，四角沿切向 + 法向
+  let qj = null
+  if (isQjStart) {
+    const side = w
+    const vv = Math.max(0, sv)
+    const topSlant = -22 * vv, bottomSlant = 13 * vv
+    const topDX = -40 * vv, topDY = 0, bottomDX = 0, bottomDY = 15 * vv
+    const topCurve = -0.36 * vv, leftCurve = 0.43 * vv, bottomCurve = -0.35 * vv
+    const tr = hoff(skelStart, side / 2, -side / 2)
+    const br = hoff(skelStart, side / 2, side / 2)
+    const tl = hoff(skelStart, -side / 2 + topDX, -side / 2 + side * Math.tan(qjRad(topSlant)) + topDY)
+    const bl = hoff(skelStart, -side / 2 + bottomDX, side / 2 + side * Math.tan(qjRad(bottomSlant)) + bottomDY)
+    const center = { x: (tl.x + tr.x + br.x + bl.x) / 4, y: (tl.y + tr.y + br.y + bl.y) / 4 }
+    const topBend = qjBend(tl, tr, topCurve, center, side)
+    const bottomBend = qjBend(br, bl, bottomCurve, center, side)
+    const leftBend = qjBend(bl, tl, leftCurve, center, side)
+    qj = { tl, bl, tr, br, topBend, leftBend, bottomBend }
+  }
+
+  // 切角方形(7) 收笔：中心 = skelEnd
+  let qjEnd = null
+  if (isQjEnd) {
+    const side2 = w
+    const ee = Math.max(0, ev)
+    const topSlant2 = -22 * ee, bottomSlant2 = 13 * ee
+    const topDX2 = 40 * ee, topDY2 = 0, bottomDX2 = 0, bottomDY2 = 15 * ee
+    const topCurve2 = -0.36 * ee, rightCurve2 = 0.43 * ee, bottomCurve2 = -0.35 * ee
+    const tl2 = hoff(skelEnd, -side2 / 2, -side2 / 2)
+    const bl2 = hoff(skelEnd, -side2 / 2, side2 / 2)
+    const tr2 = hoff(skelEnd, side2 / 2 + topDX2, -side2 / 2 + side2 * Math.tan(qjRad(topSlant2)) + topDY2)
+    const br2 = hoff(skelEnd, side2 / 2 + bottomDX2, side2 / 2 + side2 * Math.tan(qjRad(bottomSlant2)) + bottomDY2)
+    const center2 = { x: (tl2.x + tr2.x + br2.x + bl2.x) / 4, y: (tl2.y + tr2.y + br2.y + bl2.y) / 4 }
+    const topBend2 = qjBend(tl2, tr2, topCurve2, center2, side2)
+    const rightBend2 = qjBend(tr2, br2, rightCurve2, center2, side2)
+    const bottomBend2 = qjBend(br2, bl2, bottomCurve2, center2, side2)
+    qjEnd = { tl: tl2, bl: bl2, tr: tr2, br: br2, topBend: topBend2, rightBend: rightBend2, bottomBend: bottomBend2 }
+  }
+
+  // 切角方形(7)独立组件（不融入主干，末尾 roundJunctionCorners 并集）
+  const qjPens = []
+  if (isQjStart && qj && sv > 0) {
+    const cc = new FP.PenComponent()
+    cc.beginPath()
+    cc.moveTo(qj.bl.x, qj.bl.y)
+    cc.quadraticBezierTo(qj.bottomBend.x, qj.bottomBend.y, qj.br.x, qj.br.y)
+    cc.lineTo(qj.tr.x, qj.tr.y)
+    cc.quadraticBezierTo(qj.topBend.x, qj.topBend.y, qj.tl.x, qj.tl.y)
+    cc.quadraticBezierTo(qj.leftBend.x, qj.leftBend.y, qj.bl.x, qj.bl.y)
+    cc.closePath()
+    qjPens.push(cc)
+  }
+  if (isQjEnd && qjEnd && ev > 0) {
+    const cc = new FP.PenComponent()
+    cc.beginPath()
+    cc.moveTo(qjEnd.bl.x, qjEnd.bl.y)
+    cc.quadraticBezierTo(qjEnd.bottomBend.x, qjEnd.bottomBend.y, qjEnd.br.x, qjEnd.br.y)
+    cc.quadraticBezierTo(qjEnd.rightBend.x, qjEnd.rightBend.y, qjEnd.tr.x, qjEnd.tr.y)
+    cc.quadraticBezierTo(qjEnd.topBend.x, qjEnd.topBend.y, qjEnd.tl.x, qjEnd.tl.y)
+    cc.lineTo(qjEnd.bl.x, qjEnd.bl.y)
+    cc.closePath()
+    qjPens.push(cc)
+  }
+
+  // 圆形部件（独立月牙组件）
+  const pushCircle = (cx, cyy, startAngle, endAngle) => {
+    const R = w * 0.8
+    const rad = (deg) => (deg * Math.PI) / 180
+    const ptOn = (deg) => ({ x: cx + R * Math.cos(rad(deg)), y: cyy - R * Math.sin(rad(deg)) })
+    const start = ptOn(startAngle)
+    const end = ptOn(endAngle)
+    const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
+    const away = (() => { const l = Math.hypot(mid.x - cx, mid.y - cyy) || 1; return { x: (mid.x - cx) / l, y: (mid.y - cyy) / l } })()
+    const bend = { x: mid.x + (-0.3) * R * away.x, y: mid.y + (-0.3) * R * away.y }
+    let a0 = ((startAngle % 360) + 360) % 360, a1 = ((endAngle % 360) + 360) % 360
+    let sweep = a1 - a0; if (sweep <= 0) sweep += 360
+    const n = Math.max(1, Math.ceil(sweep / 90))
+    const arcs = []
+    for (let i = 0; i < n; i++) {
+      const ss = rad(a0 + (sweep / n) * i), ee = rad(a0 + (sweep / n) * (i + 1))
+      const p0 = ptOn(a0 + (sweep / n) * i), p1 = ptOn(a0 + (sweep / n) * (i + 1))
+      const half = (ee - ss) / 2, k = (4 / 3) * Math.tan(half / 2)
+      arcs.push({ p0, p1, c1: { x: p0.x - k * R * Math.sin(ss), y: p0.y - k * R * Math.cos(ss) }, c2: { x: p1.x + k * R * Math.sin(ee), y: p1.y + k * R * Math.cos(ee) } })
+    }
+    const cc = new FP.PenComponent()
+    cc.beginPath()
+    cc.moveTo(start.x, start.y)
+    cc.quadraticBezierTo(bend.x, bend.y, end.x, end.y)
+    for (let i = arcs.length - 1; i >= 0; i--) {
+      const c = arcs[i]
+      cc.bezierTo(c.c2.x, c.c2.y, c.c1.x, c.c1.y, c.p0.x, c.p0.y)
+    }
+    cc.closePath()
+    cc.reversePath()
+    circlePens.push(cc)
+  }
+  // 圆形部件整体旋转到切线方向（横起笔豁口朝 +heng_t、收笔豁口朝 -heng_t，水平时 rot=0 与原来一致）
+  const hengAngle = Math.atan2(heng_t.y, heng_t.x) * 180 / Math.PI
+  const rot = -hengAngle
+  if (isCircleStart) {
+    pushCircle(skelStart.x, skelStart.y, Math.max(30, 130 - 100 * Math.min(2, Math.max(0, sv))) + rot, 330 - 100 * Math.max(0, Math.min(2, Math.max(0, sv)) - 1) + rot)
+  }
+  if (isCircleEnd) {
+    pushCircle(skelEnd.x, skelEnd.y, 210 + 100 * Math.max(0, Math.min(2, Math.max(0, ev)) - 1) + rot, 50 + 100 * Math.min(Math.min(2, Math.max(0, ev)), 1) + rot)
+  }
+
+  const finalizePen = (p) => {
+    const all = [p, ...qjPens, ...circlePens]
+    if (all.length === 1) return [p]
+    const smooth = FP.roundJunctionCorners(all, 15)
+    return smooth ? [smooth] : all
+  }
+
+  // 切角起笔（下边缘，沿切线/法向）
   const drawStartCut = () => {
     const t = start_style_type
     const v = Math.max(0, sv)
@@ -280,25 +416,24 @@ const getComponents = (skeleton, global_params) => {
       const cutW = w * 1.3
       const overshoot = v * w * 0.4
       const arcW = w * 0.4
-      pen.lineTo(sx + cutW, sy_bottom + overshoot)
-      pen.quadraticBezierTo(sx + cutW + arcW * 0.5, sy_bottom + overshoot * 0.2, sx + cutW + arcW, sy_bottom)
+      pen.lineTo(...hp(in_heng_start, cutW, overshoot))
+      pen.quadraticBezierTo(...hp(in_heng_start, cutW + arcW * 0.5, overshoot * 0.2), ...hp(in_heng_start, cutW + arcW, 0))
     } else if (t === 5) {
       const cutW = w * 1.3
       const overshoot = w * (0.2 + 0.15 * v)
       const back = w * 0.5
-      pen.bezierTo(sx, sy_top + w * 0.7, sx + cutW * 0.6, sy_bottom + overshoot, sx + cutW, sy_bottom + overshoot)
-      pen.quadraticBezierTo(sx + cutW + back * 0.5, sy_bottom + overshoot, sx + cutW + back, sy_bottom)
+      pen.bezierTo(...hp(out_heng_start, 0, w * 0.7), ...hp(in_heng_start, cutW * 0.6, overshoot), ...hp(in_heng_start, cutW, overshoot))
+      pen.quadraticBezierTo(...hp(in_heng_start, cutW + back * 0.5, overshoot), ...hp(in_heng_start, cutW + back, 0))
     } else if (t === 6) {
-      const bodyX = sx + w * 2.0
       const leftDx = w * 0.3
       const topSlant = w * 0.2 * v
       const bottomSlant = topSlant
       const d = 10
-      const C = { x: sx, y: sy_top - topSlant }
-      const F = { x: sx + leftDx, y: sy_bottom + bottomSlant }
-      const topDir = norm(bodyX - sx, topSlant)
-      const leftDir = norm(leftDx, F.y - C.y)
-      const bottomDir = norm(bodyX - F.x, -bottomSlant)
+      const C = hoff(out_heng_start, 0, -topSlant)
+      const F = hoff(in_heng_start, leftDx, bottomSlant)
+      const topDir = hdir(w * 2.0, topSlant)
+      const leftDir = hdir(leftDx, w + 2 * topSlant)
+      const bottomDir = hdir(w * 2.0 - leftDx, -bottomSlant)
       const A = { x: C.x + leftDir.x * d, y: C.y + leftDir.y * d }
       const B = { x: C.x + topDir.x * d, y: C.y + topDir.y * d }
       const D = { x: F.x - leftDir.x * d, y: F.y - leftDir.y * d }
@@ -307,11 +442,11 @@ const getComponents = (skeleton, global_params) => {
       pen.lineTo(A.x, A.y)
       pen.lineTo(D.x, D.y)
       pen.lineTo(E.x, E.y)
-      pen.lineTo(bodyX, sy_bottom)
+      pen.lineTo(...hp(in_heng_start, w * 2.0, 0))
     }
   }
 
-  // 切角收笔（右边缘，下 → 上），从 (ex, sy_bottom) 到切角终点
+  // 切角收笔（上边缘，沿切线/法向）
   const drawEndCut = () => {
     const t = end_style_type
     const v = Math.max(0, ev)
@@ -319,25 +454,24 @@ const getComponents = (skeleton, global_params) => {
       const cutW = w * 1.3
       const overshoot = v * w * 0.4
       const arcW = w * 0.4
-      pen.lineTo(ex - cutW, sy_top - overshoot)
-      pen.quadraticBezierTo(ex - cutW - arcW * 0.5, sy_top - overshoot * 0.2, ex - cutW - arcW, sy_top)
+      pen.lineTo(...hp(out_heng_end, -cutW, -overshoot))
+      pen.quadraticBezierTo(...hp(out_heng_end, -cutW - arcW * 0.5, -overshoot * 0.2), ...hp(out_heng_end, -cutW - arcW, 0))
     } else if (t === 5) {
       const cutW = w * 1.3
       const overshoot = w * (0.2 + 0.15 * v)
       const back = w * 0.5
-      pen.bezierTo(ex, sy_bottom - w * 0.7, ex - cutW * 0.6, sy_top - overshoot, ex - cutW, sy_top - overshoot)
-      pen.quadraticBezierTo(ex - cutW - back * 0.5, sy_top - overshoot, ex - cutW - back, sy_top)
+      pen.bezierTo(...hp(in_heng_end, 0, -w * 0.7), ...hp(out_heng_end, -cutW * 0.6, -overshoot), ...hp(out_heng_end, -cutW, -overshoot))
+      pen.quadraticBezierTo(...hp(out_heng_end, -cutW - back * 0.5, -overshoot), ...hp(out_heng_end, -cutW - back, 0))
     } else if (t === 6) {
-      const bodyX = ex - w * 2.0
       const leftDx = w * 0.3
       const topSlant = w * 0.2 * v
       const bottomSlant = topSlant
       const d = 10
-      const C = { x: ex, y: sy_bottom + topSlant }
-      const F = { x: ex - leftDx, y: sy_top - bottomSlant }
-      const dirCB = norm(bodyX - C.x, sy_bottom - C.y)
-      const leftDir = norm(F.x - C.x, F.y - C.y)
-      const dirFB = norm(bodyX - F.x, sy_top - F.y)
+      const C = hoff(in_heng_end, 0, topSlant)
+      const F = hoff(out_heng_end, -leftDx, -bottomSlant)
+      const dirCB = hdir(-w * 2.0, -topSlant)
+      const leftDir = hdir(-leftDx, -w - 2 * topSlant)
+      const dirFB = hdir(-w * 2.0 + leftDx, bottomSlant)
       const A = { x: C.x + leftDir.x * d, y: C.y + leftDir.y * d }
       const B = { x: C.x + dirCB.x * d, y: C.y + dirCB.y * d }
       const D = { x: F.x - leftDir.x * d, y: F.y - leftDir.y * d }
@@ -346,30 +480,30 @@ const getComponents = (skeleton, global_params) => {
       pen.lineTo(A.x, A.y)
       pen.lineTo(D.x, D.y)
       pen.lineTo(E.x, E.y)
-      pen.lineTo(bodyX, sy_top)
+      pen.lineTo(...hp(out_heng_end, -w * 2.0, 0))
     }
   }
 
   // 起笔下点（下轮廓左端），切角起时为切角终点
   const startBottomPoint = () => {
-    if (start_style_type === 4) return { x: sx + w * 1.7, y: sy_bottom }
-    if (start_style_type === 5) return { x: sx + w * 1.8, y: sy_bottom }
-    if (start_style_type === 6) return { x: sx + w * 2.0, y: sy_bottom }
-    if (isDecorStart) return { x: sx + start_style.decorator_width, y: sy_bottom }
-    return { x: sx, y: sy_bottom }
+    if (start_style_type === 4) return hoff(in_heng_start, w * 1.7, 0)
+    if (start_style_type === 5) return hoff(in_heng_start, w * 1.8, 0)
+    if (start_style_type === 6) return hoff(in_heng_start, w * 2.0, 0)
+    if (isDecorStart) return hoff(in_heng_start, start_style.decorator_width, 0)
+    return { x: in_heng_start.x, y: in_heng_start.y }
   }
   // 收笔上点（上轮廓右端），切角收时为切角终点
   const endTopPoint = () => {
-    if (end_style_type === 4) return { x: ex - w * 1.7, y: sy_top }
-    if (end_style_type === 5) return { x: ex - w * 1.8, y: sy_top }
-    if (end_style_type === 6) return { x: ex - w * 2.0, y: sy_top }
-    if (isDecorEnd) return { x: ex - end_style.decorator_width, y: sy_top }
-    return { x: ex, y: sy_top }
+    if (end_style_type === 4) return hoff(out_heng_end, -w * 1.7, 0)
+    if (end_style_type === 5) return hoff(out_heng_end, -w * 1.8, 0)
+    if (end_style_type === 6) return hoff(out_heng_end, -w * 2.0, 0)
+    if (isDecorEnd) return hoff(out_heng_end, -end_style.decorator_width, 0)
+    return { x: out_heng_end.x, y: out_heng_end.y }
   }
   // 收笔下点（下轮廓右端），棱形切角收时为主体连接点
   const endBottomPoint = () => {
-    if (end_style_type === 6) return { x: ex - w * 2.0, y: sy_bottom }
-    return { x: ex, y: sy_bottom }
+    if (end_style_type === 6) return hoff(in_heng_end, -w * 2.0, 0)
+    return { x: in_heng_end.x, y: in_heng_end.y }
   }
 
   // 弯笔分支：骨架弯曲 + 描边，非弯笔端应用切角/凸笔
@@ -391,11 +525,11 @@ const getComponents = (skeleton, global_params) => {
     const N = 20
     const pts = []
     if (isBendStart) {
-      const junc_s = { x: skx + sExt, y: sky }
-      const startPt = { x: skx - w * 0.5, y: sky + sDy }
+      const junc_s = hoff(skelStart, sExt, 0)
+      const startPt = hoff(skelStart, -w * 0.5, sDy)
       const p0 = startPt
-      const p1 = { x: startPt.x + sDy * sP.dir, y: sky }
-      const p2 = { x: junc_s.x - w * 0.3, y: sky }
+      const p1 = hoff(skelStart, -w * 0.5 + sDy * sP.dir, 0)
+      const p2 = hoff(skelStart, sExt - w * 0.3, 0)
       const p3 = junc_s
       for (let i = 0; i <= N; i++) {
         const t = i / N
@@ -406,11 +540,11 @@ const getComponents = (skeleton, global_params) => {
       pts.push({ x: start.x, y: start.y })
     }
     if (isBendEnd) {
-      const junc_e = { x: skelEnd.x - eExt, y: sky }
-      const endPt = { x: skelEnd.x + w * 0.5, y: sky + eDy }
+      const junc_e = hoff(skelEnd, -eExt, 0)
+      const endPt = hoff(skelEnd, w * 0.5, eDy)
       const p0 = junc_e
-      const p1 = { x: junc_e.x + w * 0.3, y: sky }
-      const p2 = { x: endPt.x + eDy * eP.dir, y: sky }
+      const p1 = hoff(skelEnd, -eExt + w * 0.3, 0)
+      const p2 = hoff(skelEnd, w * 0.5 + eDy * eP.dir, 0)
       const p3 = endPt
       for (let i = 0; i <= N; i++) {
         const t = i / N
@@ -435,35 +569,37 @@ const getComponents = (skeleton, global_params) => {
     const { top, bottom } = offsetOutline(pts, halfWAt)
 
     // 绘制轮廓：下轮廓 → 收笔 → 上轮廓 → 起笔
-    // moveTo 起笔下（切角起时用切角终点，否则 offset 端点）
     if (isCutStart) {
       const sb = startBottomPoint()
       pen.moveTo(sb.x, sb.y)
     } else if (isDecorStart) {
-      pen.moveTo(sx, sy_bottom + start_style.decorator_height)
-      pen.lineTo(sx + start_style.decorator_width, sy_bottom + start_style.decorator_height)
-      if (start_style_type === 2) pen.quadraticBezierTo(sx + start_style.decorator_width, sy_bottom, sx + start_style.decorator_width + start_style.decorator_radius, sy_bottom)
-      else pen.lineTo(sx + start_style.decorator_width, sy_bottom)
+      const sdw = start_style.decorator_width
+      const sdh = start_style.decorator_height
+      pen.moveTo(...hp(in_heng_start, 0, sdh))
+      pen.lineTo(...hp(in_heng_start, sdw, sdh))
+      if (start_style_type === 2) pen.quadraticBezierTo(...hp(in_heng_start, sdw, 0), ...hp(in_heng_start, sdw + start_style.decorator_radius, 0))
+      else pen.lineTo(...hp(in_heng_start, sdw, 0))
     } else {
       pen.moveTo(top[0].x, top[0].y)
     }
 
-    // 下轮廓
     // 下轮廓（棱形切角收时停到主体连接点，避免主干下轮廓来回交叉）
     const topEndIdx = end_style_type === 6 ? top.length - 2 : top.length - 1
     for (let i = 1; i <= topEndIdx; i++) pen.lineTo(top[i].x, top[i].y)
-    if (end_style_type === 6) pen.lineTo(ex - w * 2.0, sy_bottom)
+    if (end_style_type === 6) pen.lineTo(...hp(in_heng_end, -w * 2.0, 0))
 
     // 收笔（右边缘）
     if (isCutEnd) {
       drawEndCut()
     } else if (isDecorEnd) {
-      pen.lineTo(ex - end_style.decorator_width, sy_bottom + end_style.decorator_height)
-      pen.lineTo(ex, sy_bottom + end_style.decorator_height)
-      pen.lineTo(ex, sy_top - end_style.decorator_height)
-      pen.lineTo(ex - end_style.decorator_width, sy_top - end_style.decorator_height)
-      if (end_style_type === 2) pen.quadraticBezierTo(ex - end_style.decorator_width, sy_top, ex - end_style.decorator_width - end_style.decorator_radius, sy_top)
-      else pen.lineTo(ex - end_style.decorator_width, sy_top)
+      const edw = end_style.decorator_width
+      const edh = end_style.decorator_height
+      pen.lineTo(...hp(in_heng_end, -edw, edh))
+      pen.lineTo(...hp(in_heng_end, 0, edh))
+      pen.lineTo(...hp(out_heng_end, 0, -edh))
+      pen.lineTo(...hp(out_heng_end, -edw, -edh))
+      if (end_style_type === 2) pen.quadraticBezierTo(...hp(out_heng_end, -edw, 0), ...hp(out_heng_end, -edw - end_style.decorator_radius, 0))
+      else pen.lineTo(...hp(out_heng_end, -edw, 0))
     } else {
       pen.lineTo(bottom[bottom.length - 1].x, bottom[bottom.length - 1].y)
     }
@@ -476,17 +612,19 @@ const getComponents = (skeleton, global_params) => {
     if (isCutStart) {
       drawStartCut()
     } else if (isDecorStart) {
-      const topInX = (start_style_type === 2) ? sx + start_style.decorator_width + start_style.decorator_radius : sx + start_style.decorator_width
-      pen.lineTo(topInX, sy_top)
-      if (start_style_type === 2) pen.quadraticBezierTo(sx + start_style.decorator_width, sy_top, sx + start_style.decorator_width, sy_top - start_style.decorator_height)
-      else pen.lineTo(sx + start_style.decorator_width, sy_top - start_style.decorator_height)
-      pen.lineTo(sx, sy_top - start_style.decorator_height)
+      const sdw = start_style.decorator_width
+      const sdh = start_style.decorator_height
+      const topInT = (start_style_type === 2) ? sdw + start_style.decorator_radius : sdw
+      pen.lineTo(...hp(out_heng_start, topInT, 0))
+      if (start_style_type === 2) pen.quadraticBezierTo(...hp(out_heng_start, sdw, 0), ...hp(out_heng_start, sdw, -sdh))
+      else pen.lineTo(...hp(out_heng_start, sdw, -sdh))
+      pen.lineTo(...hp(out_heng_start, 0, -sdh))
     } else {
       pen.lineTo(top[0].x, top[0].y)
     }
 
     pen.closePath()
-    return [pen]
+    return finalizePen(pen)
   }
 
   // === 非弯笔 ===
@@ -500,59 +638,62 @@ const getComponents = (skeleton, global_params) => {
     const eR = (isDecorEnd && end_style_type === 2) ? end_style.decorator_radius : 0
 
     if (isDecorStart) {
-      pen.moveTo(sx, sy_bottom + sH)
-      pen.lineTo(sx + sW, sy_bottom + sH)
-      if (start_style_type === 2) pen.quadraticBezierTo(sx + sW, sy_bottom, sx + sW + sR, sy_bottom)
-      else pen.lineTo(sx + sW, sy_bottom)
+      pen.moveTo(...hp(in_heng_start, 0, sH))
+      pen.lineTo(...hp(in_heng_start, sW, sH))
+      if (start_style_type === 2) pen.quadraticBezierTo(...hp(in_heng_start, sW, 0), ...hp(in_heng_start, sW + sR, 0))
+      else pen.lineTo(...hp(in_heng_start, sW, 0))
     } else {
       const sb = startBottomPoint()
       pen.moveTo(sb.x, sb.y)
     }
 
-    const eb = isDecorEnd ? { x: ex - eW - (end_style_type === 2 ? eR : 0), y: sy_bottom } : endBottomPoint()
-    pen.lineTo(eb.x, eb.y)
-
     if (isDecorEnd) {
-      if (end_style_type === 2) pen.quadraticBezierTo(ex - eW, sy_bottom, ex - eW, sy_bottom + eH)
-      else pen.lineTo(ex - eW, sy_bottom + eH)
-      pen.lineTo(ex, sy_bottom + eH)
-      pen.lineTo(ex, sy_top - eH)
-      pen.lineTo(ex - eW, sy_top - eH)
-      if (end_style_type === 2) pen.quadraticBezierTo(ex - eW, sy_top, ex - eW - eR, sy_top)
-      else pen.lineTo(ex - eW, sy_top)
+      const eb = hoff(in_heng_end, -eW - (end_style_type === 2 ? eR : 0), 0)
+      pen.lineTo(eb.x, eb.y)
+      if (end_style_type === 2) pen.quadraticBezierTo(...hp(in_heng_end, -eW, 0), ...hp(in_heng_end, -eW, eH))
+      else pen.lineTo(...hp(in_heng_end, -eW, eH))
+      pen.lineTo(...hp(in_heng_end, 0, eH))
+      pen.lineTo(...hp(out_heng_end, 0, -eH))
+      pen.lineTo(...hp(out_heng_end, -eW, -eH))
+      if (end_style_type === 2) pen.quadraticBezierTo(...hp(out_heng_end, -eW, 0), ...hp(out_heng_end, -eW - eR, 0))
+      else pen.lineTo(...hp(out_heng_end, -eW, 0))
     } else {
-      drawEndCut()
+      const eb = endBottomPoint()
+      pen.lineTo(eb.x, eb.y)
+      if (isCutEnd) drawEndCut()
+      else pen.lineTo(...hp(out_heng_end, 0, 0))
     }
 
     if (isDecorStart) {
-      const topInX = (start_style_type === 2) ? sx + sW + sR : sx + sW
-      pen.lineTo(topInX, sy_top)
-      if (start_style_type === 2) pen.quadraticBezierTo(sx + sW, sy_top, sx + sW, sy_top - sH)
-      else pen.lineTo(sx + sW, sy_top - sH)
-      pen.lineTo(sx, sy_top - sH)
+      const topInT = (start_style_type === 2) ? sW + sR : sW
+      pen.lineTo(...hp(out_heng_start, topInT, 0))
+      if (start_style_type === 2) pen.quadraticBezierTo(...hp(out_heng_start, sW, 0), ...hp(out_heng_start, sW, -sH))
+      else pen.lineTo(...hp(out_heng_start, sW, -sH))
+      pen.lineTo(...hp(out_heng_start, 0, -sH))
     } else {
-      const st = start_style_type === 6 ? { x: sx + w * 2.0, y: sy_top } : { x: sx, y: sy_top }
+      const st = start_style_type === 6 ? hoff(out_heng_start, w * 2.0, 0) : { x: out_heng_start.x, y: out_heng_start.y }
       pen.lineTo(st.x, st.y)
       drawStartCut()
     }
     pen.closePath()
-    return [pen]
+    return finalizePen(pen)
   }
 
-  // === 无凸笔：起笔/收笔都是无(0)或切角(4/5/6) ===
-  const startTop = start_style_type === 6 ? { x: sx + w * 2.0, y: sy_top } : { x: sx, y: sy_top }
+  // === 无凸笔：起笔/收笔都是无(0)或切角(4/5/6)或切角方形(7) ===
+  const startTop = start_style_type === 6 ? hoff(out_heng_start, w * 2.0, 0) : { x: out_heng_start.x, y: out_heng_start.y }
   const startBottom = startBottomPoint()
   const endTop = endTopPoint()
   const endBottom = endBottomPoint()
 
+  // 主干 pen：完整矩形（切角方形(7)不融入主干，独立组件后 roundJunctionCorners 并集）
   pen.moveTo(startBottom.x, startBottom.y)
   pen.lineTo(endBottom.x, endBottom.y)
   if (isCutEnd) drawEndCut()
-  else pen.lineTo(ex, sy_top)
+  else pen.lineTo(...hp(out_heng_end, 0, 0))
   pen.lineTo(startTop.x, startTop.y)
   if (isCutStart) drawStartCut()
-  else pen.lineTo(sx, sy_bottom)
+  else pen.lineTo(...hp(in_heng_start, 0, 0))
   pen.closePath()
-  return [pen]
+  return finalizePen(pen)
 }
 updateGlyphByParams(params, global_params)

@@ -144,12 +144,12 @@ function addHeiStrokeExtraParams(parameters: IParameter[], strokeName?: string) 
   parameters.push(
     noStartStyle
       ? { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 0, options: [{ value: 0, label: '无起笔样式' }] }
-      : { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 2, options: [{ value: 0, label: '无起笔样式' }, { value: 1, label: '凸笔起笔' }, { value: 2, label: '凸笔圆角起笔' }, { value: 3, label: '弯笔起笔' }, { value: 4, label: '下切角起笔' }, { value: 5, label: '下圆角起笔' }, { value: 6, label: '棱形切角' }] },
-    { uuid: genUUID(), name: '起笔数值', type: ParameterType.Number, value: 1, min: -3, max: 3 },
+      : { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 2, options: [{ value: 0, label: '无起笔样式' }, { value: 1, label: '凸笔起笔' }, { value: 2, label: '凸笔圆角起笔' }, { value: 3, label: '弯笔起笔' }, { value: 4, label: '下切角起笔' }, { value: 5, label: '下圆角起笔' }, { value: 6, label: '棱形切角' }, { value: 7, label: '切角起笔' }, { value: 8, label: '圆形起笔' }] },
+    { uuid: genUUID(), name: '起笔数值', type: ParameterType.Number, value: 1, min: 0, max: 3 },
     noEndStyle
       ? { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 0, options: [{ value: 0, label: '无收笔样式' }] }
-      : { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 2, options: [{ value: 0, label: '无收笔样式' }, { value: 1, label: '凸笔收笔' }, { value: 2, label: '凸笔圆角收笔' }, { value: 3, label: '弯笔收笔' }, { value: 4, label: '上切角收笔' }, { value: 5, label: '上圆角收笔' }, { value: 6, label: '棱形切角收笔' }] },
-    { uuid: genUUID(), name: '收笔数值', type: ParameterType.Number, value: 1, min: -3, max: 3 },
+      : { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 2, options: [{ value: 0, label: '无收笔样式' }, { value: 1, label: '凸笔收笔' }, { value: 2, label: '凸笔圆角收笔' }, { value: 3, label: '弯笔收笔' }, { value: 4, label: '上切角收笔' }, { value: 5, label: '上圆角收笔' }, { value: 6, label: '棱形切角收笔' }, { value: 7, label: '切角收笔' }, { value: 8, label: '圆形收笔' }] },
+    { uuid: genUUID(), name: '收笔数值', type: ParameterType.Number, value: 1, min: 0, max: 3 },
     { uuid: genUUID(), name: '转角风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '默认转角样式' }, { value: 1, label: '转角圆滑凸起' }] },
     { uuid: genUUID(), name: '转角数值', type: ParameterType.Number, value: 1, min: 1, max: 2 },
     { uuid: genUUID(), name: '字重变化', type: ParameterType.Number, value: 0, min: 0, max: 2 },
