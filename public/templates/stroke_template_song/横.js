@@ -379,8 +379,31 @@ const getComponents = (skeleton, global_params) => {
   // 绘制横的上侧轮廓
   pen.lineTo(out_heng_start.x, out_heng_start.y)
 
-  // 绘制轮廓连接线
-  pen.lineTo(in_heng_start.x, in_heng_start.y)
+  // 起笔样式（方头/斜切/圆切/圆头）
+  if (start_style_type === 2) {
+    // 斜切：起笔左上角斜切
+    const value = start_style_value * _weight * 0.5
+    pen.lineTo(out_heng_start.x - value, out_heng_start.y)
+    pen.lineTo(in_heng_start.x - value * 0.1, in_heng_start.y)
+    pen.lineTo(in_heng_start.x, in_heng_start.y)
+  } else if (start_style_type === 3) {
+    // 圆切：起笔左上角圆切（圆弧）
+    const value = start_style_value * _weight * 0.5
+    pen.lineTo(out_heng_start.x - value, out_heng_start.y)
+    pen.bezierTo(out_heng_start.x - value, out_heng_start.y + _weight * 0.75, in_heng_start.x - value * 0.1, in_heng_start.y, in_heng_start.x, in_heng_start.y)
+  } else if (start_style_type === 4) {
+    // 圆头：起笔端半圆（弦=横厚度，向左凸出，长度不变）
+    const start_arc = _arcBulge(out_heng_start, in_heng_start, { x: -1, y: 0 }, _vecLen(_vecSub(out_heng_start, in_heng_start)) / 2, 0, 0)
+    pen.lineTo(start_arc.startPoint.x, start_arc.startPoint.y)
+    for (let i = 0; i < start_arc.curves.length; i++) {
+      const c = start_arc.curves[i]
+      pen.bezierTo(c.control1.x, c.control1.y, c.control2.x, c.control2.y, c.end.x, c.end.y)
+    }
+    pen.lineTo(in_heng_start.x, in_heng_start.y)
+  } else {
+    // 方头（默认）
+    pen.lineTo(in_heng_start.x, in_heng_start.y)
+  }
 
   pen.closePath()
   return [ pen ]

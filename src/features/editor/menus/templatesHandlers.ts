@@ -136,6 +136,14 @@ function addRefPositionParam(parameters: IParameter[]) {
 const NO_HENG_SHU_START_STROKES = new Set(['撇', '捺', '点', '挑', '平捺', '弯钩', '斜钩', '撇挑', '撇点', '挑捺'])
 // 收笔是横/竖的笔画（保留横/竖收笔风格选项）；其余钩/撇/捺/点/挑/弯/斜收笔清空收笔风格选项
 const HENG_SHU_END_STROKES = new Set(['横', '竖', '横折', '竖折', '横折2', '二横折'])
+// 宋体：横起笔的笔画（起笔加斜切/圆切/圆头）
+const SONG_HENG_START_STROKES = new Set(['横', '横折', '横折2', '横折弯', '横折弯钩', '横折折弯钩', '横折折撇', '横折挑', '横折钩', '横撇', '横撇弯钩', '横钩', '横弯钩', '二横折'])
+// 宋体：竖起笔的笔画（起笔加圆角/梯形衬线）
+const SONG_SHU_START_STROKES = new Set(['竖', '竖折', '竖折折钩', '竖弯', '竖弯钩', '竖挑', '竖撇', '竖钩'])
+// 宋体：横收笔的笔画（收笔加圆角/梯形衬线）
+const SONG_HENG_END_STROKES = new Set(['横', '横折2', '二横折', '竖折'])
+// 宋体：竖收笔的笔画（收笔仅三角衬线）
+const SONG_SHU_END_STROKES = new Set(['竖', '横折'])
 
 function addHeiStrokeExtraParams(parameters: IParameter[], strokeName?: string) {
   addRefPositionParam(parameters)
@@ -343,15 +351,19 @@ export async function importTemplate5(): Promise<void>{
     parameters.push({ uuid: genUUID(), name: '竖横比', type: ParameterType.Number, value: 3, min: 1, max: 5 })
     addRefPositionParam(parameters)
     parameters.push(
-      name === '横'
-        ? { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无起笔样式' }, { value: 1, label: '三角衬线' }] }
-        : { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无起笔样式' }, { value: 1, label: '三角衬线' }, { value: 2, label: '圆角衬线' }, { value: 3, label: '梯形衬线' }] },
-      name === '竖'
+      SONG_HENG_START_STROKES.has(name)
+        ? { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无起笔样式' }, { value: 1, label: '三角衬线' }, { value: 2, label: '斜切' }, { value: 3, label: '圆切' }, { value: 4, label: '圆头' }] }
+        : SONG_SHU_START_STROKES.has(name)
+          ? { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无起笔样式' }, { value: 1, label: '三角衬线' }, { value: 2, label: '圆角衬线' }, { value: 3, label: '梯形衬线' }] }
+          : { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 0, options: [{ value: 0, label: '无起笔样式' }] },
+      SONG_SHU_START_STROKES.has(name)
         ? { uuid: genUUID(), name: '起笔数值', type: ParameterType.Number, value: 2, min: 0, max: 3 }
         : { uuid: genUUID(), name: '起笔数值', type: ParameterType.Number, value: 2, min: 1, max: 3 },
-      name === '竖'
+      SONG_SHU_END_STROKES.has(name)
         ? { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无收笔样式' }, { value: 1, label: '三角衬线' }] }
-        : { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无收笔样式' }, { value: 1, label: '三角衬线' }, { value: 2, label: '圆角衬线' }, { value: 3, label: '梯形衬线' }] },
+        : SONG_HENG_END_STROKES.has(name)
+          ? { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无收笔样式' }, { value: 1, label: '三角衬线' }, { value: 2, label: '圆角衬线' }, { value: 3, label: '梯形衬线' }] }
+          : { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 0, options: [{ value: 0, label: '无收笔样式' }] },
       { uuid: genUUID(), name: '收笔数值', type: ParameterType.Number, value: 2, min: 1, max: 3 },
       { uuid: genUUID(), name: '转角风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '默认转角样式' }, { value: 1, label: '衬线转角' }] },
       { uuid: genUUID(), name: '转角数值', type: ParameterType.Number, value: 2, min: 1, max: 3 },

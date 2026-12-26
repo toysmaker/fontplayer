@@ -420,6 +420,58 @@ const updateGlyphByParams = (params, global_params) => {
   }
 }
 
+// ===== 衬线几何辅助（斜切 / 圆切 / 圆头）=====
+const _vecSub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y })
+const _vecAdd = (a, b) => ({ x: a.x + b.x, y: a.y + b.y })
+const _vecMul = (a, s) => ({ x: a.x * s, y: a.y * s })
+const _vecLen = (a) => Math.sqrt(a.x * a.x + a.y * a.y)
+const _vecNorm = (a) => { const l = _vecLen(a) || 1; return { x: a.x / l, y: a.y / l } }
+
+// 圆弧衬线：从 p0 到 p1，向 d 方向（单位向量）凸出 h（类半圆，R=(w²+4h²)/(8h)，center=apex-d·R）。
+// 可选 trim0/trim1 沿弧长裁切两端（用于圆角连接）。返回 { curves, startPoint, endPoint }。
+const _arcBulge = (p0, p1, d, h, trim0, trim1) => {
+  trim0 = trim0 || 0
+  trim1 = trim1 || 0
+  const mid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 }
+  const apex = { x: mid.x + d.x * h, y: mid.y + d.y * h }
+  const w = Math.sqrt((p1.x - p0.x) * (p1.x - p0.x) + (p1.y - p0.y) * (p1.y - p0.y))
+  const R = (w * w + 4 * h * h) / (8 * h)
+  const center = { x: apex.x - d.x * R, y: apex.y - d.y * R }
+  const a0 = Math.atan2(p0.y - center.y, p0.x - center.x)
+  const a1 = Math.atan2(p1.y - center.y, p1.x - center.x)
+  const aApex = Math.atan2(apex.y - center.y, apex.x - center.x)
+  let sweep = a1 - a0
+  while (sweep > Math.PI) sweep -= 2 * Math.PI
+  while (sweep <= -Math.PI) sweep += 2 * Math.PI
+  let apexOffset = aApex - a0
+  while (apexOffset > Math.PI) apexOffset -= 2 * Math.PI
+  while (apexOffset <= -Math.PI) apexOffset += 2 * Math.PI
+  if (sweep >= 0 && apexOffset < 0) sweep -= 2 * Math.PI
+  else if (sweep <= 0 && apexOffset > 0) sweep += 2 * Math.PI
+  const sign = sweep >= 0 ? 1 : -1
+  const aStart = a0 + sign * (trim0 / R)
+  const aEnd = a0 + sweep - sign * (trim1 / R)
+  const total = aEnd - aStart
+  const segments = Math.max(1, Math.ceil(Math.abs(total) / (Math.PI / 2)))
+  const curves = []
+  for (let i = 0; i < segments; i++) {
+    const s = aStart + (total / segments) * i
+    const e = aStart + (total / segments) * (i + 1)
+    const q0 = { x: center.x + R * Math.cos(s), y: center.y + R * Math.sin(s) }
+    const q1 = { x: center.x + R * Math.cos(e), y: center.y + R * Math.sin(e) }
+    const half = (e - s) / 2
+    const k = (4 / 3) * Math.tan(half / 2)
+    const c1 = { x: q0.x + k * R * -Math.sin(s), y: q0.y + k * R * Math.cos(s) }
+    const c2 = { x: q1.x - k * R * -Math.sin(e), y: q1.y - k * R * Math.cos(e) }
+    curves.push({ start: q0, control1: c1, control2: c2, end: q1 })
+  }
+  return {
+    curves,
+    startPoint: { x: center.x + R * Math.cos(aStart), y: center.y + R * Math.sin(aStart) },
+    endPoint: { x: center.x + R * Math.cos(aEnd), y: center.y + R * Math.sin(aEnd) },
+  }
+}
+
 const getComponents = (skeleton) => {
   let {
     weights_variation_power,
@@ -622,8 +674,31 @@ const getComponents = (skeleton) => {
   // 绘制上侧横
   pen.lineTo(out_heng_start.x, out_heng_start.y)
 
-  // 绘制轮廓连接线
-  pen.lineTo(in_heng_start.x, in_heng_start.y)
+  // 起笔样式（方头/斜切/圆切/圆头）
+  if (start_style_type === 2) {
+    // 斜切：起笔左上角斜切
+    const value = start_style_value * _weight * 0.5
+    pen.lineTo(out_heng_start.x - value, out_heng_start.y)
+    pen.lineTo(in_heng_start.x - value * 0.1, in_heng_start.y)
+    pen.lineTo(in_heng_start.x, in_heng_start.y)
+  } else if (start_style_type === 3) {
+    // 圆切：起笔左上角圆切（圆弧）
+    const value = start_style_value * _weight * 0.5
+    pen.lineTo(out_heng_start.x - value, out_heng_start.y)
+    pen.bezierTo(out_heng_start.x - value, out_heng_start.y + _weight * 0.75, in_heng_start.x - value * 0.1, in_heng_start.y, in_heng_start.x, in_heng_start.y)
+  } else if (start_style_type === 4) {
+    // 圆头：起笔端半圆（弦=横厚度，向左凸出，长度不变）
+    const start_arc = _arcBulge(out_heng_start, in_heng_start, { x: -1, y: 0 }, _vecLen(_vecSub(out_heng_start, in_heng_start)) / 2, 0, 0)
+    pen.lineTo(start_arc.startPoint.x, start_arc.startPoint.y)
+    for (let i = 0; i < start_arc.curves.length; i++) {
+      const c = start_arc.curves[i]
+      pen.bezierTo(c.control1.x, c.control1.y, c.control2.x, c.control2.y, c.end.x, c.end.y)
+    }
+    pen.lineTo(in_heng_start.x, in_heng_start.y)
+  } else {
+    // 方头（默认）
+    pen.lineTo(in_heng_start.x, in_heng_start.y)
+  }
 
   pen.closePath()
   return [ pen ]
