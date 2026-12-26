@@ -343,9 +343,15 @@ export async function importTemplate5(): Promise<void>{
     parameters.push({ uuid: genUUID(), name: '竖横比', type: ParameterType.Number, value: 3, min: 1, max: 5 })
     addRefPositionParam(parameters)
     parameters.push(
-      { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无起笔样式' }, { value: 1, label: '衬线起笔' }] },
-      { uuid: genUUID(), name: '起笔数值', type: ParameterType.Number, value: 2, min: 1, max: 3 },
-      { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无收笔样式' }, { value: 1, label: '衬线收笔' }] },
+      name === '横'
+        ? { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无起笔样式' }, { value: 1, label: '三角衬线' }] }
+        : { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无起笔样式' }, { value: 1, label: '三角衬线' }, { value: 2, label: '圆角衬线' }, { value: 3, label: '梯形衬线' }] },
+      name === '竖'
+        ? { uuid: genUUID(), name: '起笔数值', type: ParameterType.Number, value: 2, min: 0, max: 3 }
+        : { uuid: genUUID(), name: '起笔数值', type: ParameterType.Number, value: 2, min: 1, max: 3 },
+      name === '竖'
+        ? { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无收笔样式' }, { value: 1, label: '三角衬线' }] }
+        : { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无收笔样式' }, { value: 1, label: '三角衬线' }, { value: 2, label: '圆角衬线' }, { value: 3, label: '梯形衬线' }] },
       { uuid: genUUID(), name: '收笔数值', type: ParameterType.Number, value: 2, min: 1, max: 3 },
       { uuid: genUUID(), name: '转角风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '默认转角样式' }, { value: 1, label: '衬线转角' }] },
       { uuid: genUUID(), name: '转角数值', type: ParameterType.Number, value: 2, min: 1, max: 3 },
