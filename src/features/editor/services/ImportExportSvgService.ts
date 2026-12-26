@@ -3,7 +3,7 @@ import { useProjectStore } from '@/stores/project'
 import { useEditorStore } from '@/stores/editor'
 import { useCharacterStore } from '@/stores/character'
 import { useGlyphStore } from '@/stores/glyph'
-import type { IComponent, ICustomGlyph } from '@/core/types'
+import type { IComponent, ICustomGlyph, IGlyphComponent } from '@/core/types'
 import { EditStatus } from '@/core/types'
 import { isTauri } from '@/utils/env'
 import { saveAs } from 'file-saver'
@@ -108,11 +108,20 @@ export class ImportExportSvgService {
 
   private static async applyComponents(components: IComponent[]) {
     const projectStore = useProjectStore()
+    const editorStore = useEditorStore()
     const characterStore = useCharacterStore()
+    const glyphStore = useGlyphStore()
     const file = projectStore.selectedFile
     if (!file) return
+
+    // 按当前编辑状态分发：字符编辑写入字符 store，字形编辑写入字形 store。
+    const status = editorStore.editStatus
     for (const comp of components) {
-      characterStore.addComponent(comp)
+      if (status === EditStatus.Glyph) {
+        glyphStore.addComponent(comp as unknown as IGlyphComponent)
+      } else {
+        characterStore.addComponent(comp)
+      }
     }
     projectStore.markFileUnsaved(file.uuid)
   }
