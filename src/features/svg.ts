@@ -21,6 +21,10 @@ interface IPoint {
   uuid: string
   x: number
   y: number
+  /** 钢笔点类型：锚点 / 控制点（仅钢笔组件使用，多边形顶点可省略） */
+  type?: 'anchor' | 'control'
+  /** 控制点所属锚点的 uuid（仅钢笔控制点使用） */
+  origin?: string | null
 }
 
 /**
@@ -80,6 +84,167 @@ function createBaseComponent(
   }
   const { x, y, w, h } = getBound(points)
   return { x, y, w, h }
+}
+
+/**
+ * 2D 仿射矩阵，使用 SVG 约定 [a, b, c, d, e, f]：
+ *   x' = a*x + c*y + e
+ *   y' = b*x + d*y + f
+ */
+type SvgMatrix = [number, number, number, number, number, number]
+
+/**
+ * 矩阵复合：返回「先应用 B 再应用 A」的矩阵（A ∘ B）。
+ */
+function composeMatrices(A: SvgMatrix, B: SvgMatrix): SvgMatrix {
+  const [a1, b1, c1, d1, e1, f1] = A
+  const [a2, b2, c2, d2, e2, f2] = B
+  return [
+    a1 * a2 + c1 * b2,
+    b1 * a2 + d1 * b2,
+    a1 * c2 + c1 * d2,
+    b1 * c2 + d1 * d2,
+    a1 * e2 + c1 * f2 + e1,
+    b1 * e2 + d1 * f2 + f1,
+  ]
+}
+
+function isIdentityMatrix(m: SvgMatrix): boolean {
+  const [a, b, c, d, e, f] = m
+  return a === 1 && b === 0 && c === 0 && d === 1 && e === 0 && f === 0
+}
+
+/**
+ * 将 SVG transform 属性解析为仿射矩阵。
+ * 支持 translate / scale / rotate / skewX / skewY / matrix，并按 SVG 语义从左到右复合。
+ */
+function parseSvgTransformToMatrix(transform: string): SvgMatrix | null {
+  if (!transform || !transform.trim()) return null
+  let m: SvgMatrix = [1, 0, 0, 1, 0, 0]
+  const fnRegex = /([a-zA-Z]+)\s*\(([^)]*)\)/g
+  let match: RegExpExecArray | null
+  while ((match = fnRegex.exec(transform)) !== null) {
+    const name = match[1]
+    const args = match[2]
+      .split(/[,\s]+/)
+      .map((v) => v.trim())
+      .filter(Boolean)
+      .map(Number)
+    let local: SvgMatrix
+    switch (name) {
+      case 'translate':
+        local = [1, 0, 0, 1, args[0] || 0, args[1] || 0]
+        break
+      case 'scale':
+        local = [args[0] ?? 1, 0, 0, args[1] ?? args[0] ?? 1, 0, 0]
+        break
+      case 'rotate': {
+        const angle = ((args[0] || 0) * Math.PI) / 180
+        const cos = Math.cos(angle)
+        const sin = Math.sin(angle)
+        if (args.length > 1) {
+          const cx = args[1] || 0
+          const cy = args[2] || 0
+          local = [cos, sin, -sin, cos, cx - cos * cx + sin * cy, cy - sin * cx - cos * cy]
+        } else {
+          local = [cos, sin, -sin, cos, 0, 0]
+        }
+        break
+      }
+      case 'skewX': {
+        const t = Math.tan(((args[0] || 0) * Math.PI) / 180)
+        local = [1, 0, t, 1, 0, 0]
+        break
+      }
+      case 'skewY': {
+        const t = Math.tan(((args[0] || 0) * Math.PI) / 180)
+        local = [1, t, 0, 1, 0, 0]
+        break
+      }
+      case 'matrix':
+        local = [args[0] || 0, args[1] || 0, args[2] || 0, args[3] || 0, args[4] || 0, args[5] || 0]
+        break
+      default:
+        continue
+    }
+    m = composeMatrices(m, local)
+  }
+  return m
+}
+
+/**
+ * 将仿射矩阵应用到组件：
+ * - 钢笔/多边形：逐点变换（控制点与锚点同样适用），并用新点重建包围盒；
+ * - 椭圆：变换中心与两个轴向边缘点，得到新中心与半径；
+ * - 矩形：变换四角，重建轴对齐包围盒（对含旋转/斜切的变换取包围盒近似）。
+ */
+function applyMatrixToComponent(comp: IComponent, m: SvgMatrix): void {
+  const tx = (p: { x: number; y: number }) => ({
+    x: m[0] * p.x + m[2] * p.y + m[4],
+    y: m[1] * p.x + m[3] * p.y + m[5],
+  })
+
+  if (comp.type === ComponentType.Pen || comp.type === ComponentType.Polygon) {
+    const val = comp.value as { points?: Array<{ x: number; y: number }> }
+    const points = val.points
+    if (points && points.length) {
+      points.forEach((p) => {
+        const t = tx(p)
+        p.x = t.x
+        p.y = t.y
+      })
+      const bound = getBound(points)
+      comp.x = bound.x
+      comp.y = bound.y
+      comp.w = bound.w
+      comp.h = bound.h
+    }
+    return
+  }
+
+  if (comp.type === ComponentType.Ellipse) {
+    const val = comp.value as IEllipseComponent
+    // 导入阶段椭圆以 x/y 记中心，radiusX/radiusY 记半径
+    const cx = comp.x
+    const cy = comp.y
+    const rx = val.radiusX
+    const ry = val.radiusY
+    const center = tx({ x: cx, y: cy })
+    const edgeX = tx({ x: cx + rx, y: cy })
+    const edgeY = tx({ x: cx, y: cy + ry })
+    comp.x = center.x
+    comp.y = center.y
+    val.radiusX = Math.hypot(edgeX.x - center.x, edgeX.y - center.y)
+    val.radiusY = Math.hypot(edgeY.x - center.x, edgeY.y - center.y)
+    comp.w = val.radiusX * 2
+    comp.h = val.radiusY * 2
+    return
+  }
+
+  if (comp.type === ComponentType.Rectangle) {
+    const val = comp.value as IRectangleComponent
+    const x0 = comp.x
+    const y0 = comp.y
+    const w = val.width
+    const h = val.height
+    const c1 = tx({ x: x0, y: y0 })
+    const c2 = tx({ x: x0 + w, y: y0 })
+    const c3 = tx({ x: x0, y: y0 + h })
+    const c4 = tx({ x: x0 + w, y: y0 + h })
+    const minX = Math.min(c1.x, c2.x, c3.x, c4.x)
+    const minY = Math.min(c1.y, c2.y, c3.y, c4.y)
+    const maxX = Math.max(c1.x, c2.x, c3.x, c4.x)
+    const maxY = Math.max(c1.y, c2.y, c3.y, c4.y)
+    const nw = maxX - minX
+    const nh = maxY - minY
+    comp.x = minX
+    comp.y = minY
+    comp.w = nw
+    comp.h = nh
+    val.width = nw
+    val.height = nh
+    return
+  }
 }
 
 /**
@@ -160,50 +325,14 @@ export const parseSvgToComponents = (root: HTMLElement): Array<IComponent> => {
     }
 
     if (type === 'g') {
-      // 处理分组的位移，将 translate(...) 映射到子组件的坐标上
+      // 处理分组的完整 transform：组合成仿射矩阵后作用到子组件（支持 translate/scale/rotate/skew/matrix）。
+      // 嵌套 g 由递归调用自行叠加，外层的矩阵随后再作用到已解析的子组件上，符合 SVG 变换语义。
       const transform = node.getAttribute('transform') || ''
-      let tx = 0
-      let ty = 0
-      const translateRegex = /translate\(([^)]+)\)/g
-      let match: RegExpExecArray | null
-      // 累加所有 translate 的位移；忽略 scale/rotate（当前导出为 scale(1,1)、rotate(0,...)）
-      while ((match = translateRegex.exec(transform)) !== null) {
-        const parts = match[1].split(/[ ,]+/).map((v) => v.trim()).filter(Boolean)
-        const dx = Number(parts[0] || 0)
-        const dy = Number(parts[1] || 0)
-        tx += dx
-        ty += dy
-      }
+      const matrix = parseSvgTransformToMatrix(transform)
       const groupComponents = parseSvgToComponents(node)
       groupComponents.forEach((gc) => {
-        // 平移组件自身的包围盒
-        gc.x += tx
-        gc.y += ty
-        // 平移点集
-        if (gc.type === ComponentType.Pen) {
-          const val = gc.value as IPenComponent
-          if (val.points) {
-            val.points.forEach((p: any) => {
-              p.x += tx
-              p.y += ty
-            })
-          }
-        } else if (gc.type === ComponentType.Polygon) {
-          const val = gc.value as IPolygonComponent
-          if (val.points) {
-            val.points.forEach((p: any) => {
-              p.x += tx
-              p.y += ty
-            })
-          }
-        } else if (gc.type === ComponentType.Ellipse) {
-          // 椭圆使用 x/y 作为中心，半径不受平移影响
-          gc.x += 0
-          gc.y += 0
-        } else if (gc.type === ComponentType.Rectangle) {
-          // 矩形只需平移 x/y；宽高不变
-          gc.x += 0
-          gc.y += 0
+        if (matrix && !isIdentityMatrix(matrix)) {
+          applyMatrixToComponent(gc, matrix)
         }
         components.push(gc)
       })
@@ -375,166 +504,153 @@ export const parseSvgToComponents = (root: HTMLElement): Array<IComponent> => {
  * 逻辑来源于原工程 parsePathCommandsToComponents，简化 contour/preview 计算。
  */
 const parsePathCommandsToComponents = (commands: Array<any>): Array<IComponent> => {
-  const contours: Array<Array<IPoint>> = [[]]
   const components: Array<IComponent> = []
   if (!commands.length) return components
   if (commands[0][0] !== 'M') return components
 
-  const pointAt = {
-    x: commands[0][1],
-    y: commands[0][2],
+  interface Contour {
+    points: Array<IPoint>
+    closePath: boolean
   }
-  const pointTo = {
-    x: commands[0][1],
-    y: commands[0][2],
+
+  const contours: Array<Contour> = []
+  let current: Contour | null = null
+  let pointAt = { x: 0, y: 0 }
+  let lastAnchorUuid = ''
+
+  const newAnchor = (x: number, y: number): IPoint => {
+    const uuid = genUUID()
+    lastAnchorUuid = uuid
+    return { uuid, x, y, type: 'anchor', origin: null }
   }
-  contours[0].push({
+  const newControl = (x: number, y: number, origin: string): IPoint => ({
     uuid: genUUID(),
-    x: pointAt.x,
-    y: pointAt.y,
+    x,
+    y,
+    type: 'control',
+    origin,
   })
-  let closePath = false
-  let length = commands.length
-  let contourIndex = 0
 
-  for (let i = 1; i < length; i++) {
-    const command = commands[i]
+  // 结束当前子路径：有有效点则加入 contours（无论是否闭合）
+  const closeCurrent = () => {
+    if (current && current.points.length >= 4) {
+      contours.push(current)
+    }
+    current = null
+    lastAnchorUuid = ''
+  }
+
+  // 追加一段（直线按退化三次贝塞尔存储，保持 [anchor, ctrl1, ctrl2, anchor] 结构，便于编辑）
+  const pushSegment = (ex: number, ey: number, cx1: number, cy1: number, cx2: number, cy2: number) => {
+    const c = current!
+    const origin = lastAnchorUuid
+    const anchorUuid = genUUID()
+    lastAnchorUuid = anchorUuid
+    c.points.push(
+      newControl(cx1, cy1, origin),
+      newControl(cx2, cy2, anchorUuid),
+      { uuid: anchorUuid, x: ex, y: ey, type: 'anchor', origin: null },
+    )
+  }
+
+  for (const command of commands) {
     const type = command[0]
-    if (type === 'M' || type === 'm') {
-      // 结束上一段
-      const contourPoints = contours[contourIndex]
-      if (contourPoints.length > 1) {
-        const base = createBaseComponent(
-          ComponentType.Pen,
-          'pen',
-          contourPoints.map((p) => ({ x: p.x, y: p.y })),
-        )
-        const comp: IComponent = {
-          uuid: genUUID(),
-          type: ComponentType.Pen,
-          name: 'pen',
-          lock: false,
-          visible: true,
-          rotation: 0,
-          flipX: false,
-          flipY: false,
-          usedInCharacter: true,
-          ...base,
-          value: {
-            points: contourPoints,
-            fillColor: '',
-            strokeColor: '#000',
-            closePath,
-            editMode: false,
-          } as IPenComponent,
-        }
-        components.push(comp)
-      }
 
-      closePath = false
-      pointTo.x = type === 'm' ? pointAt.x + command[1] : command[1]
-      pointTo.y = type === 'm' ? pointAt.y + command[2] : command[2]
-      contourIndex += 1
-      contours[contourIndex] = [
-        {
-          uuid: genUUID(),
-          x: pointTo.x,
-          y: pointTo.y,
-        },
-      ]
+    if (type === 'M' || type === 'm') {
+      closeCurrent()
+      const x = type === 'm' ? pointAt.x + command[1] : command[1]
+      const y = type === 'm' ? pointAt.y + command[2] : command[2]
+      current = { points: [newAnchor(x, y)], closePath: false }
+      pointAt = { x, y }
       continue
     }
 
+    if (!current) continue
+
     if (type === 'L' || type === 'l') {
-      pointTo.x = type === 'l' ? pointAt.x + command[1] : command[1]
-      pointTo.y = type === 'l' ? pointAt.y + command[2] : command[2]
-      contours[contourIndex].push({
-        uuid: genUUID(),
-        x: pointTo.x,
-        y: pointTo.y,
-      })
-      pointAt.x = pointTo.x
-      pointAt.y = pointTo.y
+      const x = type === 'l' ? pointAt.x + command[1] : command[1]
+      const y = type === 'l' ? pointAt.y + command[2] : command[2]
+      pushSegment(x, y, pointAt.x, pointAt.y, x, y)
+      pointAt = { x, y }
       continue
     }
 
     if (type === 'H' || type === 'h') {
-      pointTo.x = type === 'h' ? pointAt.x + command[1] : command[1]
-      pointTo.y = pointAt.y
-      contours[contourIndex].push({
-        uuid: genUUID(),
-        x: pointTo.x,
-        y: pointTo.y,
-      })
-      pointAt.x = pointTo.x
-      pointAt.y = pointTo.y
+      const x = type === 'h' ? pointAt.x + command[1] : command[1]
+      pushSegment(x, pointAt.y, pointAt.x, pointAt.y, x, pointAt.y)
+      pointAt = { x, y: pointAt.y }
       continue
     }
 
     if (type === 'V' || type === 'v') {
-      pointTo.x = pointAt.x
-      pointTo.y = type === 'v' ? pointAt.y + command[1] : command[1]
-      contours[contourIndex].push({
-        uuid: genUUID(),
-        x: pointTo.x,
-        y: pointTo.y,
-      })
-      pointAt.x = pointTo.x
-      pointAt.y = pointTo.y
+      const y = type === 'v' ? pointAt.y + command[1] : command[1]
+      pushSegment(pointAt.x, y, pointAt.x, pointAt.y, pointAt.x, y)
+      pointAt = { x: pointAt.x, y }
       continue
     }
 
     if (type === 'C' || type === 'c') {
-      // 三次贝塞尔，取控制点和终点
       const cx1 = type === 'c' ? pointAt.x + command[1] : command[1]
       const cy1 = type === 'c' ? pointAt.y + command[2] : command[2]
       const cx2 = type === 'c' ? pointAt.x + command[3] : command[3]
       const cy2 = type === 'c' ? pointAt.y + command[4] : command[4]
       const ex = type === 'c' ? pointAt.x + command[5] : command[5]
       const ey = type === 'c' ? pointAt.y + command[6] : command[6]
+      pushSegment(ex, ey, cx1, cy1, cx2, cy2)
+      pointAt = { x: ex, y: ey }
+      continue
+    }
 
-      contours[contourIndex].push(
-        { uuid: genUUID(), x: cx1, y: cy1 },
-        { uuid: genUUID(), x: cx2, y: cy2 },
-        { uuid: genUUID(), x: ex, y: ey },
-      )
-      pointAt.x = ex
-      pointAt.y = ey
+    if (type === 'Q' || type === 'q') {
+      // 二次贝塞尔 → 三次贝塞尔
+      const qx = type === 'q' ? pointAt.x + command[1] : command[1]
+      const qy = type === 'q' ? pointAt.y + command[2] : command[2]
+      const ex = type === 'q' ? pointAt.x + command[3] : command[3]
+      const ey = type === 'q' ? pointAt.y + command[4] : command[4]
+      const cx1 = pointAt.x + (2 / 3) * (qx - pointAt.x)
+      const cy1 = pointAt.y + (2 / 3) * (qy - pointAt.y)
+      const cx2 = ex + (2 / 3) * (qx - ex)
+      const cy2 = ey + (2 / 3) * (qy - ey)
+      pushSegment(ex, ey, cx1, cy1, cx2, cy2)
+      pointAt = { x: ex, y: ey }
       continue
     }
 
     if (type === 'Z' || type === 'z') {
-      closePath = true
-      // 闭合轮廓
-      const contourPoints = contours[contourIndex]
-      if (contourPoints.length > 1) {
-        const base = createBaseComponent(
-          ComponentType.Pen,
-          'pen',
-          contourPoints.map((p) => ({ x: p.x, y: p.y })),
-        )
-        const comp: IComponent = {
-          uuid: genUUID(),
-          type: ComponentType.Pen,
-          name: 'pen',
-          lock: false,
-          visible: true,
-          rotation: 0,
-          flipX: false,
-          flipY: false,
-          usedInCharacter: true,
-          ...base,
-          value: {
-            points: contourPoints,
-            fillColor: '',
-            strokeColor: '#000',
-            closePath: true,
-            editMode: false,
-          } as IPenComponent,
-        }
-        components.push(comp)
-      }
+      current.closePath = true
+      continue
     }
+  }
+
+  closeCurrent()
+
+  for (const contour of contours) {
+    if (contour.points.length < 4) continue
+    const base = createBaseComponent(
+      ComponentType.Pen,
+      'pen',
+      contour.points.map((p) => ({ x: p.x, y: p.y })),
+    )
+    const comp: IComponent = {
+      uuid: genUUID(),
+      type: ComponentType.Pen,
+      name: 'pen',
+      lock: false,
+      visible: true,
+      rotation: 0,
+      flipX: false,
+      flipY: false,
+      usedInCharacter: true,
+      ...base,
+      value: {
+        points: contour.points,
+        fillColor: '',
+        strokeColor: '#000',
+        closePath: contour.closePath,
+        editMode: false,
+      } as IPenComponent,
+    }
+    components.push(comp)
   }
 
   return components
