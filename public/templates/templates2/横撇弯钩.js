@@ -512,14 +512,16 @@ const getComponents = (skeleton, global_params) => {
     const { inner_angle, mid_angle, angle1, angle2 } = FP.getTurnAngles(out_heng_start, out_corner_heng_pie, out_pie_end)
     const inner_corner_length = weight
     const corner_radius = (inner_corner_length / 2) / Math.sin(inner_angle / 2)
-    const turn_control_1 = {
-      x: out_corner_heng_pie.x - corner_radius,
-      y: out_corner_heng_pie.y,
-    }
-    const turn_start_1 = {
-      x: turn_control_1.x - corner_radius,
-      y: turn_control_1.y,
-    }
+    const turn_control_1 = getRadiusPoint({
+      start: out_corner_heng_pie,
+      end: out_heng_start,
+      radius: corner_radius,
+    })
+    const turn_start_1 = getRadiusPoint({
+      start: turn_control_1,
+      end: out_heng_start,
+      radius: corner_radius,
+    })
     const turn_end_1 = {
       x: turn_control_1.x + turn_length * Math.cos(mid_angle),
       y: turn_control_1.y - turn_length * Math.sin(mid_angle),

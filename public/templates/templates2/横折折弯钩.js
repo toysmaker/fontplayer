@@ -440,19 +440,13 @@ const getComponents = (skeleton, global_params) => {
   if (out_radius_heng_zhe1 >= out_radius_min_length_heng_zhe1) {
     out_radius_heng_zhe1 = out_radius_min_length_heng_zhe1
   }
-  const in_radius_start_heng_zhe1 = {
-    x: in_corner_heng_zhe1.x - in_radius_heng_zhe1,
-    y: in_corner_heng_zhe1.y,
-  }
+  const in_radius_start_heng_zhe1 = getRadiusPoint({ start: in_corner_heng_zhe1, end: in_heng_start, radius: in_radius_heng_zhe1 })
   const in_radius_end_heng_zhe1 = getRadiusPoint({
     start: in_corner_heng_zhe1,
     end: in_corner_zhe1_zhe2,
     radius: in_radius_heng_zhe1,
   })
-  const out_radius_start_heng_zhe1 = {
-    x: out_corner_heng_zhe1.x - out_radius_heng_zhe1,
-    y: out_corner_heng_zhe1.y,
-  }
+  const out_radius_start_heng_zhe1 = getRadiusPoint({ start: out_corner_heng_zhe1, end: out_heng_start, radius: out_radius_heng_zhe1 })
   const out_radius_end_heng_zhe1 = getRadiusPoint({
     start: out_corner_heng_zhe1,
     end: out_corner_zhe1_zhe2,
@@ -476,19 +470,13 @@ const getComponents = (skeleton, global_params) => {
   if (out_radius_zhe2_wan >= out_radius_min_length_zhe2_wan) {
     out_radius_zhe2_wan = out_radius_min_length_zhe2_wan
   }
-  const in_radius_start_zhe2_wan = {
-    x: in_corner_zhe2_wan.x - in_radius_zhe2_wan,
-    y: in_corner_zhe2_wan.y,
-  }
+  const in_radius_start_zhe2_wan = getRadiusPoint({ start: in_corner_zhe2_wan, end: in_zhe2_start, radius: in_radius_zhe2_wan })
   const in_radius_end_zhe2_wan = getRadiusPoint({
     start: in_corner_zhe2_wan,
     end: in_corner_wan_gou,
     radius: in_radius_zhe2_wan,
   })
-  const out_radius_start_zhe2_wan = {
-    x: out_corner_zhe2_wan.x - out_radius_zhe2_wan,
-    y: out_corner_zhe2_wan.y,
-  }
+  const out_radius_start_zhe2_wan = getRadiusPoint({ start: out_corner_zhe2_wan, end: out_zhe2_start, radius: out_radius_zhe2_wan })
   const out_radius_end_zhe2_wan = getRadiusPoint({
     start: out_corner_zhe2_wan,
     end: out_corner_wan_gou,
@@ -542,8 +530,8 @@ const getComponents = (skeleton, global_params) => {
       const { inner_angle, mid_angle } = FP.getTurnAngles(out_heng_start, out_corner_heng_zhe1, out_zhe1_end)
       const inner_corner_length = weight
       const corner_radius = (inner_corner_length / 2) / Math.sin(inner_angle / 2)
-      const turn_control_1 = { x: out_corner_heng_zhe1.x - corner_radius, y: out_corner_heng_zhe1.y }
-      const turn_start_1 = { x: turn_control_1.x - corner_radius, y: turn_control_1.y }
+      const turn_control_1 = getRadiusPoint({ start: out_corner_heng_zhe1, end: out_heng_start, radius: corner_radius })
+      const turn_start_1 = getRadiusPoint({ start: turn_control_1, end: out_heng_start, radius: corner_radius })
       const turn_end_1 = { x: turn_control_1.x + turn_length * Math.cos(mid_angle), y: turn_control_1.y - turn_length * Math.sin(mid_angle) }
       const turn_control_2 = getRadiusPoint({ start: out_corner_heng_zhe1, end: out_zhe1_end, radius: corner_radius })
       const turn_start_2 = getRadiusPoint({ start: turn_control_2, end: out_zhe1_end, radius: corner_radius })
@@ -562,8 +550,8 @@ const getComponents = (skeleton, global_params) => {
       const { inner_angle, mid_angle } = FP.getTurnAngles(out_zhe2_start, out_corner_zhe2_wan, out_wan_end)
       const inner_corner_length = weight
       const corner_radius = (inner_corner_length / 2) / Math.sin(inner_angle / 2)
-      const turn_control_1 = { x: out_corner_zhe2_wan.x - corner_radius, y: out_corner_zhe2_wan.y }
-      const turn_start_1 = { x: turn_control_1.x - corner_radius, y: turn_control_1.y }
+      const turn_control_1 = getRadiusPoint({ start: out_corner_zhe2_wan, end: out_zhe2_start, radius: corner_radius })
+      const turn_start_1 = getRadiusPoint({ start: turn_control_1, end: out_zhe2_start, radius: corner_radius })
       const turn_end_1 = { x: turn_control_1.x + turn_length * Math.cos(mid_angle), y: turn_control_1.y - turn_length * Math.sin(mid_angle) }
       const turn_control_2 = getRadiusPoint({ start: out_corner_zhe2_wan, end: out_wan_end, radius: corner_radius })
       const turn_start_2 = getRadiusPoint({ start: turn_control_2, end: out_wan_end, radius: corner_radius })

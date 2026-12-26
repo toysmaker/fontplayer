@@ -414,19 +414,13 @@ const getComponents = (skeleton, global_params) => {
   if (out_radius_heng_zhe >= out_radius_min_length_heng_zhe) {
     out_radius_heng_zhe = out_radius_min_length_heng_zhe
   }
-  const in_radius_start_heng_zhe = {
-    x: in_corner_heng_zhe.x - in_radius_heng_zhe,
-    y: in_corner_heng_zhe.y,
-  }
+  const in_radius_start_heng_zhe = getRadiusPoint({ start: in_corner_heng_zhe, end: in_heng_start, radius: in_radius_heng_zhe })
   const in_radius_end_heng_zhe = getRadiusPoint({
     start: in_corner_heng_zhe,
     end: in_zhe_end,
     radius: in_radius_heng_zhe,
   })
-  const out_radius_start_heng_zhe = {
-    x: out_corner_heng_zhe.x - out_radius_heng_zhe,
-    y: out_corner_heng_zhe.y,
-  }
+  const out_radius_start_heng_zhe = getRadiusPoint({ start: out_corner_heng_zhe, end: out_heng_start, radius: out_radius_heng_zhe })
   const out_radius_end_heng_zhe = getRadiusPoint({
     start: out_corner_heng_zhe,
     end: out_zhe_end,
@@ -440,14 +434,8 @@ const getComponents = (skeleton, global_params) => {
     const { inner_angle, mid_angle, angle1, angle2 } = FP.getTurnAngles(out_heng_start, out_corner_heng_zhe, out_zhe_end)
     const inner_corner_length = weight
     const corner_radius = (inner_corner_length / 2) / Math.sin(inner_angle / 2)
-    const turn_control_1 = {
-      x: out_corner_heng_zhe.x - corner_radius,
-      y: out_corner_heng_zhe.y,
-    }
-    const turn_start_1 = {
-      x: turn_control_1.x - corner_radius,
-      y: turn_control_1.y,
-    }
+    const turn_control_1 = getRadiusPoint({ start: out_corner_heng_zhe, end: out_heng_start, radius: corner_radius })
+    const turn_start_1 = getRadiusPoint({ start: turn_control_1, end: out_heng_start, radius: corner_radius })
     const turn_end_1 = {
       x: turn_control_1.x + turn_length * Math.cos(mid_angle),
       y: turn_control_1.y - turn_length * Math.sin(mid_angle),

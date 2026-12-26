@@ -348,6 +348,16 @@ const getComponents = (skeleton, global_params) => {
   const start_style = getDecorStyle(start_style_type, start_style_value)
   const end_style = getDecorStyle(end_style_type, end_style_value)
 
+  const getRadiusPoint = (options) => {
+    const { start, end, radius } = options
+    const angle = Math.atan2(end.y - start.y, end.x - start.x)
+    const point = {
+      x: start.x + Math.cos(angle) * radius,
+      y: start.y + Math.sin(angle) * radius,
+    }
+    return point
+  }
+
   // 根据骨架计算轮廓关键点
   let {
     heng_start,
@@ -389,14 +399,8 @@ const getComponents = (skeleton, global_params) => {
     const mid_angle = Math.PI / 4
     const inner_corner_length = weight
     const corner_radius = (inner_corner_length / 2) / Math.sin(inner_angle / 2)
-    const turn_control_1 = {
-      x: out_corner_heng_pie.x - corner_radius,
-      y: out_corner_heng_pie.y,
-    }
-    const turn_start_1 = {
-      x: turn_control_1.x - corner_radius,
-      y: turn_control_1.y,
-    }
+    const turn_control_1 = getRadiusPoint({ start: out_corner_heng_pie, end: out_heng_start, radius: corner_radius })
+    const turn_start_1 = getRadiusPoint({ start: turn_control_1, end: out_heng_start, radius: corner_radius })
     const turn_end_1 = {
       x: turn_control_1.x + turn_length * Math.cos(mid_angle),
       y: turn_control_1.y - turn_length * Math.sin(mid_angle),
