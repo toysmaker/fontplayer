@@ -945,30 +945,99 @@ const getComponents = (skeleton, global_params) => {
   const pen = new FP.PenComponent()
   pen.beginPath()
 
+  const _knorm = (x, y) => { const l = Math.sqrt(x * x + y * y) || 1; return { x: x / l, y: y / l } }
+  const heng1_t = _knorm(heng1_end.x - heng1_start.x, heng1_end.y - heng1_start.y)
+  const heng1_n = { x: -heng1_t.y, y: heng1_t.x }
+  // 折2（左下）的切线/法向，用于收笔上圆角
+  const zhe2_t = _knorm(zhe2_end.x - zhe2_start.x, zhe2_end.y - zhe2_start.y)
+  const zhe2_n = { x: -zhe2_t.y, y: zhe2_t.x }
+
+  // 起笔下切角(4)：左上尖角 start_p2 沿左边缘(向右下)作长 d 得 D，D 向右上30°(相对主干切线)交横1主干下轮廓(in_heng1)于 E
+  const drawStartCut = () => {
+    const v = Math.max(0, start_style_value)
+    if (start_style_type === 4) {
+      const edgeDir = _knorm(start_p3.x - start_p2.x, start_p3.y - start_p2.y)
+      const edgeLen = FP.distance(start_p2, start_p3)
+      const d_len = edgeLen + v * _weight * 0.6
+      const D = { x: start_p2.x + edgeDir.x * d_len, y: start_p2.y + edgeDir.y * d_len }
+      const upDir = { x: heng1_t.x * Math.cos(FP.degreeToRadius(30)) - heng1_n.x * Math.sin(FP.degreeToRadius(30)), y: heng1_t.y * Math.cos(FP.degreeToRadius(30)) - heng1_n.y * Math.sin(FP.degreeToRadius(30)) }
+      const E = FP.getIntersection(
+        { type: 'line', start: D, end: { x: D.x + upDir.x * 300, y: D.y + upDir.y * 300 } },
+        { type: 'curve', points: [in_heng1_start, start_p4, start_p5, in_turn_1_p1, in_corner_heng1_zhe1] },
+      ).corner
+      const DE_len = FP.distance(D, E)
+      pen.lineTo(D.x, D.y)
+      pen.quadraticBezierTo(E.x - heng1_t.x * DE_len * 0.5, E.y - heng1_t.y * DE_len * 0.5, E.x, E.y)
+    }
+  }
+
+  // 收笔上切角(4)/上圆角(5)：内侧尖角 end_p2 沿收笔端边缘(向右)作长 d 得 D，D 向左下30°交折2主干外侧(out_zhe2)于 E
+  const drawEndCut = () => {
+    const v = Math.max(0, end_style_value)
+    if (end_style_type === 4) {
+      const edgeDir = _knorm(end_p3.x - end_p2.x, end_p3.y - end_p2.y)
+      const edgeLen = FP.distance(end_p2, end_p3)
+      const d_len = edgeLen + v * _weight * 0.6
+      const D = { x: end_p2.x + edgeDir.x * d_len, y: end_p2.y + edgeDir.y * d_len }
+      const downDir = { x: -Math.cos(FP.degreeToRadius(30)), y: Math.sin(FP.degreeToRadius(30)) }
+      const E = FP.getIntersection(
+        { type: 'line', start: D, end: { x: D.x + downDir.x * 300, y: D.y + downDir.y * 300 } },
+        { type: 'curve', points: [out_corner_heng2_zhe2, out_turn_2_p8, end_p5, end_p4, out_zhe2_end] },
+      ).corner
+      const DE_len = FP.distance(D, E)
+      pen.lineTo(D.x, D.y)
+      pen.quadraticBezierTo(E.x + DE_len * 0.5, E.y, E.x, E.y)
+    } else if (end_style_type === 5) {
+      const cutW = _weight * 1.3
+      const overshoot = _weight * (0.2 + 0.15 * v)
+      const back = _weight * 0.5
+      pen.bezierTo(in_zhe2_end.x - zhe2_n.x * _weight * 0.7, in_zhe2_end.y - zhe2_n.y * _weight * 0.7, out_zhe2_end.x - zhe2_t.x * cutW * 0.6 - zhe2_n.x * overshoot, out_zhe2_end.y - zhe2_t.y * cutW * 0.6 - zhe2_n.y * overshoot, out_zhe2_end.x - zhe2_t.x * cutW - zhe2_n.x * overshoot, out_zhe2_end.y - zhe2_t.y * cutW - zhe2_n.y * overshoot)
+      pen.quadraticBezierTo(out_zhe2_end.x - zhe2_t.x * (cutW + back * 0.5) - zhe2_n.x * overshoot, out_zhe2_end.y - zhe2_t.y * (cutW + back * 0.5) - zhe2_n.y * overshoot, out_zhe2_end.x - zhe2_t.x * (cutW + back), out_zhe2_end.y - zhe2_t.y * (cutW + back))
+    }
+  }
+
   // 按逆时针方向绘制轮廓
   if (FP.distance(heng1_start, heng1_end) > 250) {
     pen.moveTo(out_turn_1_p1.x, out_turn_1_p1.y)
     pen.quadraticBezierTo(out_turn_1_p0.x, out_turn_1_p0.y, start_p0.x, start_p0.y)
-    pen.quadraticBezierTo(start_p1.x, start_p1.y, start_p2_radius_before.x, start_p2_radius_before.y)
-    pen.quadraticBezierTo(start_p2.x, start_p2.y, start_p2_radius_after.x, start_p2_radius_after.y)
-    pen.lineTo(start_p3_radius_before.x, start_p3_radius_before.y)
-    pen.quadraticBezierTo(start_p3.x, start_p3.y, start_p3_radius_after.x, start_p3_radius_after.y)
-    pen.quadraticBezierTo(start_p4.x, start_p4.y, start_p5.x, start_p5.y)
-    pen.quadraticBezierTo(in_turn_1_p0.x, in_turn_1_p0.y, in_turn_1_p1.x, in_turn_1_p1.y)
+    if (start_style_type === 4) {
+      pen.quadraticBezierTo(start_p1.x, start_p1.y, start_p2.x, start_p2.y)
+      drawStartCut()
+      pen.quadraticBezierTo(in_turn_1_p0.x, in_turn_1_p0.y, in_turn_1_p1.x, in_turn_1_p1.y)
+    } else {
+      pen.quadraticBezierTo(start_p1.x, start_p1.y, start_p2_radius_before.x, start_p2_radius_before.y)
+      pen.quadraticBezierTo(start_p2.x, start_p2.y, start_p2_radius_after.x, start_p2_radius_after.y)
+      pen.lineTo(start_p3_radius_before.x, start_p3_radius_before.y)
+      pen.quadraticBezierTo(start_p3.x, start_p3.y, start_p3_radius_after.x, start_p3_radius_after.y)
+      pen.quadraticBezierTo(start_p4.x, start_p4.y, start_p5.x, start_p5.y)
+      pen.quadraticBezierTo(in_turn_1_p0.x, in_turn_1_p0.y, in_turn_1_p1.x, in_turn_1_p1.y)
+    }
   } else if (FP.distance(heng1_start, heng1_end) <= 250 && FP.distance(heng1_start, heng1_end) > 150) {
     pen.moveTo(out_turn_1_p1.x, out_turn_1_p1.y)
-    pen.quadraticBezierTo(start_p0.x, start_p0.y, start_p2_radius_before.x, start_p2_radius_before.y)
-    pen.quadraticBezierTo(start_p2.x, start_p2.y, start_p2_radius_after.x, start_p2_radius_after.y)
-    pen.lineTo(start_p3_radius_before.x, start_p3_radius_before.y)
-    pen.quadraticBezierTo(start_p3.x, start_p3.y, start_p3_radius_after.x, start_p3_radius_after.y)
-    pen.quadraticBezierTo(start_p5.x, start_p5.y, in_turn_1_p1.x, in_turn_1_p1.y)
+    if (start_style_type === 4) {
+      pen.quadraticBezierTo(start_p0.x, start_p0.y, start_p2.x, start_p2.y)
+      drawStartCut()
+      pen.quadraticBezierTo(start_p5.x, start_p5.y, in_turn_1_p1.x, in_turn_1_p1.y)
+    } else {
+      pen.quadraticBezierTo(start_p0.x, start_p0.y, start_p2_radius_before.x, start_p2_radius_before.y)
+      pen.quadraticBezierTo(start_p2.x, start_p2.y, start_p2_radius_after.x, start_p2_radius_after.y)
+      pen.lineTo(start_p3_radius_before.x, start_p3_radius_before.y)
+      pen.quadraticBezierTo(start_p3.x, start_p3.y, start_p3_radius_after.x, start_p3_radius_after.y)
+      pen.quadraticBezierTo(start_p5.x, start_p5.y, in_turn_1_p1.x, in_turn_1_p1.y)
+    }
   } else if (FP.distance(heng1_start, heng1_end) <= 150) {
     pen.moveTo(out_turn_1_p4_radius_before.x, out_turn_1_p4_radius_before.y)
-    pen.quadraticBezierTo(out_turn_1_p1.x, out_turn_1_p1.y, start_p2_radius_before.x, start_p2_radius_before.y)
-    pen.quadraticBezierTo(start_p2.x, start_p2.y, start_p2_radius_after.x, start_p2_radius_after.y)
-    pen.lineTo(start_p3_radius_before.x, start_p3_radius_before.y)
-    pen.quadraticBezierTo(start_p3.x, start_p3.y, start_p3_radius_after.x, start_p3_radius_after.y)
-    pen.quadraticBezierTo(in_turn_1_p1.x, in_turn_1_p1.y, in_turn_1_p3_radius_before.x, in_turn_1_p3_radius_before.y)
+    if (start_style_type === 4) {
+      pen.quadraticBezierTo(out_turn_1_p1.x, out_turn_1_p1.y, start_p2.x, start_p2.y)
+      drawStartCut()
+      pen.quadraticBezierTo(in_turn_1_p1.x, in_turn_1_p1.y, in_turn_1_p3_radius_before.x, in_turn_1_p3_radius_before.y)
+    } else {
+      pen.quadraticBezierTo(out_turn_1_p1.x, out_turn_1_p1.y, start_p2_radius_before.x, start_p2_radius_before.y)
+      pen.quadraticBezierTo(start_p2.x, start_p2.y, start_p2_radius_after.x, start_p2_radius_after.y)
+      pen.lineTo(start_p3_radius_before.x, start_p3_radius_before.y)
+      pen.quadraticBezierTo(start_p3.x, start_p3.y, start_p3_radius_after.x, start_p3_radius_after.y)
+      pen.quadraticBezierTo(in_turn_1_p1.x, in_turn_1_p1.y, in_turn_1_p3_radius_before.x, in_turn_1_p3_radius_before.y)
+    }
   }
 
   if (FP.distance(heng1_start, heng1_end) > 150) {
@@ -985,11 +1054,20 @@ const getComponents = (skeleton, global_params) => {
   pen.quadraticBezierTo(in_turn_2_p4.x, in_turn_2_p4.y, in_turn_2_p5.x, in_turn_2_p5.y)
   pen.quadraticBezierTo(in_turn_2_p6.x, in_turn_2_p6.y, end_p0.x, end_p0.y)
 
-  pen.quadraticBezierTo(end_p1.x, end_p1.y, end_p2_radius_before.x, end_p2_radius_before.y)
-  pen.quadraticBezierTo(end_p2.x, end_p2.y, end_p2_radius_after.x, end_p2_radius_after.y)
-  pen.lineTo(end_p3_radius_before.x, end_p3_radius_before.y)
-  pen.quadraticBezierTo(end_p3.x, end_p3.y, end_p3_radius_after.x, end_p3_radius_after.y)
-  pen.quadraticBezierTo(end_p4.x, end_p4.y, end_p5.x, end_p5.y)
+  if (end_style_type === 4) {
+    pen.lineTo(in_zhe2_end.x, in_zhe2_end.y)
+    pen.lineTo(end_p3.x, end_p3.y)
+  } else if (end_style_type === 5) {
+    pen.lineTo(in_zhe2_end.x, in_zhe2_end.y)
+    pen.lineTo(out_zhe2_end.x, out_zhe2_end.y)
+  } else {
+    pen.quadraticBezierTo(end_p1.x, end_p1.y, end_p2_radius_before.x, end_p2_radius_before.y)
+    pen.quadraticBezierTo(end_p2.x, end_p2.y, end_p2_radius_after.x, end_p2_radius_after.y)
+    pen.lineTo(end_p3_radius_before.x, end_p3_radius_before.y)
+    pen.quadraticBezierTo(end_p3.x, end_p3.y, end_p3_radius_after.x, end_p3_radius_after.y)
+    pen.quadraticBezierTo(end_p4.x, end_p4.y, end_p5.x, end_p5.y)
+  }
+  drawEndCut()
 
   pen.quadraticBezierTo(out_turn_2_p9.x, out_turn_2_p9.y, out_turn_2_p8.x, out_turn_2_p8.y)
   pen.bezierTo(out_turn_2_p7.x, out_turn_2_p7.y, out_turn_2_p6.x, out_turn_2_p6.y, out_turn_2_p5_radius_after.x, out_turn_2_p5_radius_after.y)

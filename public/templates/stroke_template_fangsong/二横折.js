@@ -445,6 +445,57 @@ const updateGlyphByParams = (params, global_params) => {
   }
 }
 
+
+// ===== 衬线几何辅助（圆角衬线 / 梯形衬线）=====
+const _vecSub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y })
+const _vecAdd = (a, b) => ({ x: a.x + b.x, y: a.y + b.y })
+const _vecMul = (a, s) => ({ x: a.x * s, y: a.y * s })
+const _vecLen = (a) => Math.sqrt(a.x * a.x + a.y * a.y)
+const _vecNorm = (a) => { const l = _vecLen(a) || 1; return { x: a.x / l, y: a.y / l } }
+
+const _arcBulge = (p0, p1, d, h, trim0, trim1) => {
+  trim0 = trim0 || 0
+  trim1 = trim1 || 0
+  const mid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 }
+  const apex = { x: mid.x + d.x * h, y: mid.y + d.y * h }
+  const w = Math.sqrt((p1.x - p0.x) * (p1.x - p0.x) + (p1.y - p0.y) * (p1.y - p0.y))
+  const R = (w * w + 4 * h * h) / (8 * h)
+  const center = { x: apex.x - d.x * R, y: apex.y - d.y * R }
+  const a0 = Math.atan2(p0.y - center.y, p0.x - center.x)
+  const a1 = Math.atan2(p1.y - center.y, p1.x - center.x)
+  const aApex = Math.atan2(apex.y - center.y, apex.x - center.x)
+  let sweep = a1 - a0
+  while (sweep > Math.PI) sweep -= 2 * Math.PI
+  while (sweep <= -Math.PI) sweep += 2 * Math.PI
+  let apexOffset = aApex - a0
+  while (apexOffset > Math.PI) apexOffset -= 2 * Math.PI
+  while (apexOffset <= -Math.PI) apexOffset += 2 * Math.PI
+  if (sweep >= 0 && apexOffset < 0) sweep -= 2 * Math.PI
+  else if (sweep <= 0 && apexOffset > 0) sweep += 2 * Math.PI
+  const sign = sweep >= 0 ? 1 : -1
+  const aStart = a0 + sign * (trim0 / R)
+  const aEnd = a0 + sweep - sign * (trim1 / R)
+  const total = aEnd - aStart
+  const segments = Math.max(1, Math.ceil(Math.abs(total) / (Math.PI / 2)))
+  const curves = []
+  for (let i = 0; i < segments; i++) {
+    const ss = aStart + (total / segments) * i
+    const ee = aStart + (total / segments) * (i + 1)
+    const q0 = { x: center.x + R * Math.cos(ss), y: center.y + R * Math.sin(ss) }
+    const q1 = { x: center.x + R * Math.cos(ee), y: center.y + R * Math.sin(ee) }
+    const half = (ee - ss) / 2
+    const k = (4 / 3) * Math.tan(half / 2)
+    const c1 = { x: q0.x + k * R * -Math.sin(ss), y: q0.y + k * R * Math.cos(ss) }
+    const c2 = { x: q1.x - k * R * -Math.sin(ee), y: q1.y - k * R * Math.cos(ee) }
+    curves.push({ start: q0, control1: c1, control2: c2, end: q1 })
+  }
+  return {
+    curves,
+    startPoint: { x: center.x + R * Math.cos(aStart), y: center.y + R * Math.sin(aStart) },
+    endPoint: { x: center.x + R * Math.cos(aEnd), y: center.y + R * Math.sin(aEnd) },
+  }
+}
+
 const getComponents = (skeleton, global_params) => {
   let {
     weights_variation_power,
@@ -785,6 +836,25 @@ const getComponents = (skeleton, global_params) => {
     pen.lineTo(start_p3_radius_before.x, start_p3_radius_before.y)
     pen.quadraticBezierTo(start_p3.x, start_p3.y, start_p3_radius_after.x, start_p3_radius_after.y)
     pen.quadraticBezierTo(start_p4.x, start_p4.y, start_p5.x, start_p5.y)
+  } else if (start_style_type === 2) {
+    // 斜切：起笔左上角斜切
+    const value = start_style_value * weight * 0.5
+    pen.moveTo(out_heng1_start.x - value, out_heng1_start.y)
+    pen.lineTo(in_heng1_start.x - value * 0.1, in_heng1_start.y)
+  } else if (start_style_type === 3) {
+    // 圆切：起笔左上角圆切（圆弧）
+    const value = start_style_value * weight * 0.5
+    pen.moveTo(out_heng1_start.x - value, out_heng1_start.y)
+    pen.bezierTo(out_heng1_start.x - value, out_heng1_start.y + weight * 0.75, in_heng1_start.x - value * 0.1, in_heng1_start.y, in_heng1_start.x, in_heng1_start.y)
+  } else if (start_style_type === 4) {
+    // 圆头：起笔端半圆（弦=横厚度，向左凸出，长度不变）
+    const start_arc = _arcBulge(out_heng1_start, in_heng1_start, { x: -1, y: 0 }, _vecLen(_vecSub(out_heng1_start, in_heng1_start)) / 2, 0, 0)
+    pen.moveTo(start_arc.startPoint.x, start_arc.startPoint.y)
+    for (let i = 0; i < start_arc.curves.length; i++) {
+      const c = start_arc.curves[i]
+      pen.bezierTo(c.control1.x, c.control1.y, c.control2.x, c.control2.y, c.end.x, c.end.y)
+    }
+    pen.lineTo(in_heng1_start.x, in_heng1_start.y)
   } else if (start_style_type === 0) {
     pen.moveTo(out_heng1_start.x, out_heng1_start.y)
     pen.lineTo(in_heng1_start.x, in_heng1_start.y)
@@ -800,6 +870,35 @@ const getComponents = (skeleton, global_params) => {
     pen.quadraticBezierTo(end_p1.x, end_p1.y, end_p1_radius_after.x, end_p1_radius_after.y)
     pen.lineTo(end_p2_radius_before.x, end_p2_radius_before.y)
     pen.quadraticBezierTo(end_p2.x, end_p2.y, end_p2_radius_after.x, end_p2_radius_after.y)
+  } else if (end_style_type === 2) {
+    const e_mid = _vecMul(_vecAdd(end_p0, end_p2), 0.5)
+    const e_dir = _vecNorm(_vecSub(end_p1, e_mid))
+    const e_h = _vecLen(_vecSub(end_p0, end_p2)) / 2
+    const end_arc = _arcBulge(end_p0, end_p2, e_dir, e_h, 0, 0)
+    pen.lineTo(end_p0.x, end_p0.y)
+    pen.lineTo(end_arc.startPoint.x, end_arc.startPoint.y)
+    for (let i = 0; i < end_arc.curves.length; i++) {
+      const c = end_arc.curves[i]
+      pen.bezierTo(c.control1.x, c.control1.y, c.control2.x, c.control2.y, c.end.x, c.end.y)
+    }
+    pen.lineTo(end_p2.x, end_p2.y)
+  } else if (end_style_type === 3) {
+    const e_u1 = _vecNorm(_vecSub(end_p0, end_p1))
+    const e_u2 = _vecNorm(_vecSub(end_p2, end_p1))
+    const e_mid = _vecMul(_vecAdd(end_p0, end_p2), 0.5)
+    const e_cut = _vecLen(_vecSub(end_p1, e_mid)) * 0.35
+    const ep1p = _vecAdd(end_p1, _vecMul(e_u1, e_cut))
+    const ep2p = _vecAdd(end_p1, _vecMul(e_u2, e_cut))
+    const ep1p_rb = FP.getPointOnLine(ep1p, end_p0, radius)
+    const ep1p_ra = FP.getPointOnLine(ep1p, ep2p, radius)
+    const ep2p_rb = FP.getPointOnLine(ep2p, ep1p, radius)
+    const ep2p_ra = FP.getPointOnLine(ep2p, end_p2, radius)
+    pen.lineTo(end_p0.x, end_p0.y)
+    pen.lineTo(ep1p_rb.x, ep1p_rb.y)
+    pen.quadraticBezierTo(ep1p.x, ep1p.y, ep1p_ra.x, ep1p_ra.y)
+    pen.lineTo(ep2p_rb.x, ep2p_rb.y)
+    pen.quadraticBezierTo(ep2p.x, ep2p.y, ep2p_ra.x, ep2p_ra.y)
+    pen.lineTo(end_p2.x, end_p2.y)
   } else if (end_style_type === 0) {
     pen.lineTo(in_zhe2_end.x, in_zhe2_end.y)
     pen.lineTo(out_zhe2_end.x, out_zhe2_end.y)
@@ -826,7 +925,10 @@ const getComponents = (skeleton, global_params) => {
 
   if (start_style_type === 1) {
     pen.lineTo(start_p0.x, start_p0.y)
-  } else if (start_style_type === 0) {
+  } else if (start_style_type === 2 || start_style_type === 3) {
+    const value = start_style_value * weight * 0.5
+    pen.lineTo(out_heng1_start.x - value, out_heng1_start.y)
+  } else if (start_style_type === 0 || start_style_type === 4) {
     pen.lineTo(out_heng1_start.x, out_heng1_start.y)
   }
 

@@ -271,6 +271,56 @@ const updateGlyphByParams = (params, global_params) => {
   }
 }
 
+// ===== 衬线几何辅助（圆角衬线 / 梯形衬线）=====
+const _vecSub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y })
+const _vecAdd = (a, b) => ({ x: a.x + b.x, y: a.y + b.y })
+const _vecMul = (a, s) => ({ x: a.x * s, y: a.y * s })
+const _vecLen = (a) => Math.sqrt(a.x * a.x + a.y * a.y)
+const _vecNorm = (a) => { const l = _vecLen(a) || 1; return { x: a.x / l, y: a.y / l } }
+
+const _arcBulge = (p0, p1, d, h, trim0, trim1) => {
+  trim0 = trim0 || 0
+  trim1 = trim1 || 0
+  const mid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 }
+  const apex = { x: mid.x + d.x * h, y: mid.y + d.y * h }
+  const w = Math.sqrt((p1.x - p0.x) * (p1.x - p0.x) + (p1.y - p0.y) * (p1.y - p0.y))
+  const R = (w * w + 4 * h * h) / (8 * h)
+  const center = { x: apex.x - d.x * R, y: apex.y - d.y * R }
+  const a0 = Math.atan2(p0.y - center.y, p0.x - center.x)
+  const a1 = Math.atan2(p1.y - center.y, p1.x - center.x)
+  const aApex = Math.atan2(apex.y - center.y, apex.x - center.x)
+  let sweep = a1 - a0
+  while (sweep > Math.PI) sweep -= 2 * Math.PI
+  while (sweep <= -Math.PI) sweep += 2 * Math.PI
+  let apexOffset = aApex - a0
+  while (apexOffset > Math.PI) apexOffset -= 2 * Math.PI
+  while (apexOffset <= -Math.PI) apexOffset += 2 * Math.PI
+  if (sweep >= 0 && apexOffset < 0) sweep -= 2 * Math.PI
+  else if (sweep <= 0 && apexOffset > 0) sweep += 2 * Math.PI
+  const sign = sweep >= 0 ? 1 : -1
+  const aStart = a0 + sign * (trim0 / R)
+  const aEnd = a0 + sweep - sign * (trim1 / R)
+  const total = aEnd - aStart
+  const segments = Math.max(1, Math.ceil(Math.abs(total) / (Math.PI / 2)))
+  const curves = []
+  for (let i = 0; i < segments; i++) {
+    const ss = aStart + (total / segments) * i
+    const ee = aStart + (total / segments) * (i + 1)
+    const q0 = { x: center.x + R * Math.cos(ss), y: center.y + R * Math.sin(ss) }
+    const q1 = { x: center.x + R * Math.cos(ee), y: center.y + R * Math.sin(ee) }
+    const half = (ee - ss) / 2
+    const k = (4 / 3) * Math.tan(half / 2)
+    const c1 = { x: q0.x + k * R * -Math.sin(ss), y: q0.y + k * R * Math.cos(ss) }
+    const c2 = { x: q1.x - k * R * -Math.sin(ee), y: q1.y - k * R * Math.cos(ee) }
+    curves.push({ start: q0, control1: c1, control2: c2, end: q1 })
+  }
+  return {
+    curves,
+    startPoint: { x: center.x + R * Math.cos(aStart), y: center.y + R * Math.sin(aStart) },
+    endPoint: { x: center.x + R * Math.cos(aEnd), y: center.y + R * Math.sin(aEnd) },
+  }
+}
+
 const getComponents = (skeleton) => {
   let {
     weights_variation_power,
@@ -574,6 +624,42 @@ const getComponents = (skeleton) => {
     pen.lineTo(end_p3_radius_before.x, end_p3_radius_before.y)
     pen.quadraticBezierTo(end_p3.x, end_p3.y, end_p3_radius_after.x, end_p3_radius_after.y)
     pen.quadraticBezierTo(end_p4.x, end_p4.y, end_p5.x, end_p5.y)
+  } else if (end_style_type === 2) {
+    // 圆角衬线：圆心 = 最右侧(zhe_end + weight*0.5) 左移半径，圆弧从下边缘交点到上边缘交点
+    const end_R = 58 * (end_style_value / 2)
+    const cx = zhe_end.x + weight * 0.5 - end_R
+    const cy = zhe_end.y
+    const halfW = weight / 2
+    const dx = Math.sqrt(Math.max(0, end_R * end_R - halfW * halfW))
+    const p_bottom = { x: cx + dx, y: cy + halfW }
+    const p_top = { x: cx - dx, y: cy - halfW }
+    const end_arc = _arcBulge(p_bottom, p_top, { x: 1, y: 0 }, end_R, 0, 0)
+    pen.moveTo(end_p0.x, end_p0.y)
+    pen.lineTo(p_bottom.x, p_bottom.y)
+    pen.lineTo(end_arc.startPoint.x, end_arc.startPoint.y)
+    for (let i = 0; i < end_arc.curves.length; i++) {
+      const c = end_arc.curves[i]
+      pen.bezierTo(c.control1.x, c.control1.y, c.control2.x, c.control2.y, c.end.x, c.end.y)
+    }
+    pen.lineTo(p_top.x, p_top.y)
+    pen.lineTo(end_p5.x, end_p5.y)
+  } else if (end_style_type === 3) {
+    // 梯形衬线：上方顶点(上尖角 end_p3)向右延伸 weight*0.5 得 A，下边缘向右延伸 weight 得 B，连接 AB
+    const e_A = { x: end_p3.x + weight * 0.5, y: end_p3.y }
+    const e_B = { x: in_zhe_end.x + weight, y: in_zhe_end.y }
+    const e_A_rb = FP.getPointOnLine(e_A, end_p3, radius)
+    const e_A_ra = FP.getPointOnLine(e_A, e_B, radius)
+    const e_B_rb = FP.getPointOnLine(e_B, e_A, radius)
+    const e_B_ra = FP.getPointOnLine(e_B, end_p1, radius)
+    pen.moveTo(end_p0.x, end_p0.y)
+    pen.lineTo(end_p1.x, end_p1.y)
+    pen.lineTo(e_B_ra.x, e_B_ra.y)
+    pen.quadraticBezierTo(e_B.x, e_B.y, e_B_rb.x, e_B_rb.y)
+    pen.lineTo(e_A_ra.x, e_A_ra.y)
+    pen.quadraticBezierTo(e_A.x, e_A.y, e_A_rb.x, e_A_rb.y)
+    pen.lineTo(end_p3.x, end_p3.y)
+    pen.lineTo(end_p4.x, end_p4.y)
+    pen.lineTo(end_p5.x, end_p5.y)
   } else {
     pen.lineTo(out_zhe_end.x, out_zhe_end.y)
     pen.lineTo(in_zhe_end.x, in_zhe_end.y)

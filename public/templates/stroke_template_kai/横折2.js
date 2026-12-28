@@ -573,25 +573,91 @@ const getComponents = (skeleton) => {
   const pen = new FP.PenComponent()
   pen.beginPath()
 
+  const _knorm = (x, y) => { const l = Math.sqrt(x * x + y * y) || 1; return { x: x / l, y: y / l } }
+  const heng_t = _knorm(heng_end.x - heng_start.x, heng_end.y - heng_start.y)
+  const heng_n = { x: -heng_t.y, y: heng_t.x }
+  // 折（向下）的切线/法向，用于收笔上圆角
+  const zhe_t = _knorm(zhe_end.x - zhe_start.x, zhe_end.y - zhe_start.y)
+  const zhe_n = { x: -zhe_t.y, y: zhe_t.x }
+
+  // 起笔下切角(4)：左上尖角 start_p2 沿左边缘(向右下)作长 d 得 D，D 向右上30°(相对主干切线)交横主干下轮廓(in_heng)于 E
+  const drawStartCut = () => {
+    const v = Math.max(0, start_style_value)
+    if (start_style_type === 4) {
+      const edgeDir = _knorm(start_p3.x - start_p2.x, start_p3.y - start_p2.y)
+      const edgeLen = FP.distance(start_p2, start_p3)
+      const d_len = edgeLen + v * _weight * 0.6
+      const D = { x: start_p2.x + edgeDir.x * d_len, y: start_p2.y + edgeDir.y * d_len }
+      const upDir = { x: heng_t.x * Math.cos(FP.degreeToRadius(30)) - heng_n.x * Math.sin(FP.degreeToRadius(30)), y: heng_t.y * Math.cos(FP.degreeToRadius(30)) - heng_n.y * Math.sin(FP.degreeToRadius(30)) }
+      const E = FP.getIntersection(
+        { type: 'line', start: D, end: { x: D.x + upDir.x * 300, y: D.y + upDir.y * 300 } },
+        { type: 'curve', points: [in_heng_start, start_p4, in_turn_p1, in_corner_heng_zhe] },
+      ).corner
+      const DE_len = FP.distance(D, E)
+      pen.lineTo(D.x, D.y)
+      pen.quadraticBezierTo(E.x - heng_t.x * DE_len * 0.5, E.y - heng_t.y * DE_len * 0.5, E.x, E.y)
+    }
+  }
+
+  // 收笔上切角(4)/上圆角(5)：内侧尖角 end_p2 沿收笔端边缘(向右)作长 d 得 D，D 向左下30°交折主干外侧(out_zhe)于 E
+  const drawEndCut = () => {
+    const v = Math.max(0, end_style_value)
+    if (end_style_type === 4) {
+      const edgeDir = _knorm(end_p3.x - end_p2.x, end_p3.y - end_p2.y)
+      const edgeLen = FP.distance(end_p2, end_p3)
+      const d_len = edgeLen + v * _weight * 0.6
+      const D = { x: end_p2.x + edgeDir.x * d_len, y: end_p2.y + edgeDir.y * d_len }
+      const downDir = { x: -Math.cos(FP.degreeToRadius(30)), y: Math.sin(FP.degreeToRadius(30)) }
+      const E = FP.getIntersection(
+        { type: 'line', start: D, end: { x: D.x + downDir.x * 300, y: D.y + downDir.y * 300 } },
+        { type: 'curve', points: [out_corner_heng_zhe, out_turn_p8, end_p5, end_p4, out_zhe_end] },
+      ).corner
+      const DE_len = FP.distance(D, E)
+      pen.lineTo(D.x, D.y)
+      pen.quadraticBezierTo(E.x + DE_len * 0.5, E.y, E.x, E.y)
+    } else if (end_style_type === 5) {
+      const cutW = _weight * 1.3
+      const overshoot = _weight * (0.2 + 0.15 * v)
+      const back = _weight * 0.5
+      pen.bezierTo(in_zhe_end.x - zhe_n.x * _weight * 0.7, in_zhe_end.y - zhe_n.y * _weight * 0.7, out_zhe_end.x - zhe_t.x * cutW * 0.6 - zhe_n.x * overshoot, out_zhe_end.y - zhe_t.y * cutW * 0.6 - zhe_n.y * overshoot, out_zhe_end.x - zhe_t.x * cutW - zhe_n.x * overshoot, out_zhe_end.y - zhe_t.y * cutW - zhe_n.y * overshoot)
+      pen.quadraticBezierTo(out_zhe_end.x - zhe_t.x * (cutW + back * 0.5) - zhe_n.x * overshoot, out_zhe_end.y - zhe_t.y * (cutW + back * 0.5) - zhe_n.y * overshoot, out_zhe_end.x - zhe_t.x * (cutW + back), out_zhe_end.y - zhe_t.y * (cutW + back))
+    }
+  }
+
   // 按逆时针方向绘制轮廓
   pen.moveTo(start_p0.x, start_p0.y)
-  pen.quadraticBezierTo(start_p1.x, start_p1.y, start_p2_radius_before.x, start_p2_radius_before.y)
-  pen.quadraticBezierTo(start_p2.x, start_p2.y, start_p2_radius_after.x, start_p2_radius_after.y)
-  pen.lineTo(start_p3_radius_before.x, start_p3_radius_before.y)
-  pen.quadraticBezierTo(start_p3.x, start_p3.y, start_p3_radius_after.x, start_p3_radius_after.y)
-  pen.quadraticBezierTo(start_p4.x, start_p4.y, start_p5.x, start_p5.y)
+  if (start_style_type === 4) {
+    pen.quadraticBezierTo(start_p1.x, start_p1.y, start_p2.x, start_p2.y)
+    drawStartCut()
+    pen.quadraticBezierTo(in_turn_p0.x, in_turn_p0.y, in_turn_p1.x, in_turn_p1.y)
+  } else {
+    pen.quadraticBezierTo(start_p1.x, start_p1.y, start_p2_radius_before.x, start_p2_radius_before.y)
+    pen.quadraticBezierTo(start_p2.x, start_p2.y, start_p2_radius_after.x, start_p2_radius_after.y)
+    pen.lineTo(start_p3_radius_before.x, start_p3_radius_before.y)
+    pen.quadraticBezierTo(start_p3.x, start_p3.y, start_p3_radius_after.x, start_p3_radius_after.y)
+    pen.quadraticBezierTo(start_p4.x, start_p4.y, start_p5.x, start_p5.y)
+    pen.quadraticBezierTo(in_turn_p0.x, in_turn_p0.y, in_turn_p1.x, in_turn_p1.y)
+  }
 
-  pen.quadraticBezierTo(in_turn_p0.x, in_turn_p0.y, in_turn_p1.x, in_turn_p1.y)
   pen.quadraticBezierTo(in_turn_p2.x, in_turn_p2.y, in_turn_p3_radius_before.x, in_turn_p3_radius_before.y)
   pen.quadraticBezierTo(in_turn_p3.x, in_turn_p3.y, in_turn_p3_radius_after.x, in_turn_p3_radius_after.y)
   pen.quadraticBezierTo(in_turn_p4.x, in_turn_p4.y, in_turn_p5.x, in_turn_p5.y)
   pen.quadraticBezierTo(in_turn_p6.x, in_turn_p6.y, end_p0.x, end_p0.y)
 
-  pen.quadraticBezierTo(end_p1.x, end_p1.y, end_p2_radius_before.x, end_p2_radius_before.y)
-  pen.quadraticBezierTo(end_p2.x, end_p2.y, end_p2_radius_after.x, end_p2_radius_after.y)
-  pen.lineTo(end_p3_radius_before.x, end_p3_radius_before.y)
-  pen.quadraticBezierTo(end_p3.x, end_p3.y, end_p3_radius_after.x, end_p3_radius_after.y)
-  pen.quadraticBezierTo(end_p4.x, end_p4.y, end_p5.x, end_p5.y)
+  if (end_style_type === 4) {
+    pen.lineTo(in_zhe_end.x, in_zhe_end.y)
+    pen.lineTo(end_p3.x, end_p3.y)
+  } else if (end_style_type === 5) {
+    pen.lineTo(in_zhe_end.x, in_zhe_end.y)
+    pen.lineTo(out_zhe_end.x, out_zhe_end.y)
+  } else {
+    pen.quadraticBezierTo(end_p1.x, end_p1.y, end_p2_radius_before.x, end_p2_radius_before.y)
+    pen.quadraticBezierTo(end_p2.x, end_p2.y, end_p2_radius_after.x, end_p2_radius_after.y)
+    pen.lineTo(end_p3_radius_before.x, end_p3_radius_before.y)
+    pen.quadraticBezierTo(end_p3.x, end_p3.y, end_p3_radius_after.x, end_p3_radius_after.y)
+    pen.quadraticBezierTo(end_p4.x, end_p4.y, end_p5.x, end_p5.y)
+  }
+  drawEndCut()
 
   pen.quadraticBezierTo(out_turn_p9.x, out_turn_p9.y, out_turn_p8.x, out_turn_p8.y)
   pen.bezierTo(out_turn_p7.x, out_turn_p7.y, out_turn_p6.x, out_turn_p6.y, out_turn_p5_radius_after.x, out_turn_p5_radius_after.y)

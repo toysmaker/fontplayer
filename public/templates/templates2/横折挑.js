@@ -694,7 +694,7 @@ const getComponents = (skeleton) => {
       const cutW = w * 1.3
       const overshoot = w * (0.2 + 0.15 * v)
       const back = w * 0.5
-      pen.bezierTo(...hp(in_heng_start, 0, -w * 0.7), ...hp(out_heng_start, cutW * 0.6, overshoot), ...hp(out_heng_start, cutW, overshoot))
+      pen.bezierTo(...hp(in_heng_start, 0, w * 0.7), ...hp(out_heng_start, cutW * 0.6, overshoot), ...hp(out_heng_start, cutW, overshoot))
       pen.quadraticBezierTo(...hp(out_heng_start, cutW + back * 0.5, overshoot), ...hp(out_heng_start, cutW + back, 0))
     } else if (t === 6) {
       const leftDx = w * 0.3

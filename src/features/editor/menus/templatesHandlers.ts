@@ -152,11 +152,11 @@ function addHeiStrokeExtraParams(parameters: IParameter[], strokeName?: string) 
   parameters.push(
     noStartStyle
       ? { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 0, options: [{ value: 0, label: '无起笔样式' }] }
-      : { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 2, options: [{ value: 0, label: '无起笔样式' }, { value: 1, label: '凸笔起笔' }, { value: 2, label: '凸笔圆角起笔' }, { value: 3, label: '弯笔起笔' }, { value: 4, label: '下切角起笔' }, { value: 5, label: '下圆角起笔' }, { value: 6, label: '棱形切角' }, { value: 7, label: '切角起笔' }, { value: 8, label: '圆形起笔' }] },
+      : { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 2, options: [{ value: 0, label: '无起笔样式' }, { value: 1, label: '凸笔起笔' }, { value: 2, label: '凸笔圆角起笔' }, { value: 3, label: '弯笔起笔' }, { value: 4, label: SONG_SHU_START_STROKES.has(strokeName) ? '右切角起笔' : '下切角起笔' }, { value: 5, label: SONG_SHU_START_STROKES.has(strokeName) ? '右圆角起笔' : '下圆角起笔' }, { value: 6, label: '棱形切角' }, { value: 7, label: '切角起笔' }, { value: 8, label: '圆形起笔' }] },
     { uuid: genUUID(), name: '起笔数值', type: ParameterType.Number, value: 1, min: 0, max: 3 },
     noEndStyle
       ? { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 0, options: [{ value: 0, label: '无收笔样式' }] }
-      : { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 2, options: [{ value: 0, label: '无收笔样式' }, { value: 1, label: '凸笔收笔' }, { value: 2, label: '凸笔圆角收笔' }, { value: 3, label: '弯笔收笔' }, { value: 4, label: '上切角收笔' }, { value: 5, label: '上圆角收笔' }, { value: 6, label: '棱形切角收笔' }, { value: 7, label: '切角收笔' }, { value: 8, label: '圆形收笔' }] },
+      : { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 2, options: [{ value: 0, label: '无收笔样式' }, { value: 1, label: '凸笔收笔' }, { value: 2, label: '凸笔圆角收笔' }, { value: 3, label: '弯笔收笔' }, { value: 4, label: SONG_SHU_END_STROKES.has(strokeName) ? '左切角收笔' : '上切角收笔' }, { value: 5, label: SONG_SHU_END_STROKES.has(strokeName) ? '左圆角收笔' : '上圆角收笔' }, { value: 6, label: '棱形切角收笔' }, { value: 7, label: '切角收笔' }, { value: 8, label: '圆形收笔' }] },
     { uuid: genUUID(), name: '收笔数值', type: ParameterType.Number, value: 1, min: 0, max: 3 },
     { uuid: genUUID(), name: '转角风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '默认转角样式' }, { value: 1, label: '转角圆滑凸起' }] },
     { uuid: genUUID(), name: '转角数值', type: ParameterType.Number, value: 1, min: 1, max: 2 },
@@ -206,6 +206,48 @@ function addKaiLiExtraParams(parameters: IParameter[], 字重Default: number) {
     { uuid: genUUID(), name: '起笔数值', type: ParameterType.Number, value: 1, min: 1, max: 3 },
     { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无收笔样式' }, { value: 1, label: '衬线收笔' }] },
     { uuid: genUUID(), name: '收笔数值', type: ParameterType.Number, value: 1, min: 1, max: 3 },
+    { uuid: genUUID(), name: '转角风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '默认转角样式' }, { value: 1, label: '衬线转角' }] },
+    { uuid: genUUID(), name: '转角数值', type: ParameterType.Number, value: 1, min: 1, max: 3 },
+    { uuid: genUUID(), name: '字重变化', type: ParameterType.Number, value: 0, min: 0, max: 2 },
+    { uuid: genUUID(), name: '弯曲程度', type: ParameterType.Number, value: 1, min: 0, max: 2 },
+  )
+  const 字重 = parameters.find(p => p.name === '字重')
+  if (字重) 字重.value = 字重Default
+}
+
+function addFangsongExtraParams(parameters: IParameter[], 字重Default: number, strokeName: string) {
+  addRefPositionParam(parameters)
+  parameters.push(
+    SONG_HENG_START_STROKES.has(strokeName)
+      ? { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无起笔样式' }, { value: 1, label: '衬线起笔' }, { value: 2, label: '斜切' }, { value: 3, label: '圆切' }, { value: 4, label: '圆头' }] }
+      : SONG_SHU_START_STROKES.has(strokeName)
+        ? { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无起笔样式' }, { value: 1, label: '衬线起笔' }] }
+        : { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 0, options: [{ value: 0, label: '无起笔样式' }] },
+    { uuid: genUUID(), name: '起笔数值', type: ParameterType.Number, value: 1, min: 1, max: 3 },
+    SONG_HENG_END_STROKES.has(strokeName)
+      ? { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无收笔样式' }, { value: 1, label: '衬线收笔' }, { value: 2, label: '圆角衬线' }, { value: 3, label: '梯形衬线' }] }
+      : SONG_SHU_END_STROKES.has(strokeName)
+        ? { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '无收笔样式' }, { value: 1, label: '衬线收笔' }, { value: 2, label: '圆角衬线' }, { value: 3, label: '梯形衬线' }] }
+        : { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 0, options: [{ value: 0, label: '无收笔样式' }] },
+    SONG_SHU_END_STROKES.has(strokeName)
+      ? { uuid: genUUID(), name: '收笔数值', type: ParameterType.Number, value: 1, min: 0, max: 2 }
+      : { uuid: genUUID(), name: '收笔数值', type: ParameterType.Number, value: 1, min: 0, max: 2 },
+    { uuid: genUUID(), name: '转角风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '默认转角样式' }, { value: 1, label: '衬线转角' }] },
+    { uuid: genUUID(), name: '转角数值', type: ParameterType.Number, value: 1, min: 1, max: 3 },
+    { uuid: genUUID(), name: '字重变化', type: ParameterType.Number, value: 0, min: 0, max: 2 },
+    { uuid: genUUID(), name: '弯曲程度', type: ParameterType.Number, value: 1, min: 0, max: 2 },
+  )
+  const 字重 = parameters.find(p => p.name === '字重')
+  if (字重) 字重.value = 字重Default
+}
+
+function addKaiExtraParams(parameters: IParameter[], 字重Default: number, strokeName: string) {
+  addRefPositionParam(parameters)
+  parameters.push(
+    { uuid: genUUID(), name: '起笔风格', type: ParameterType.Enum, value: 0, options: [{ value: 0, label: '无起笔样式' }] },
+    { uuid: genUUID(), name: '起笔数值', type: ParameterType.Number, value: 1, min: 0, max: 3 },
+    { uuid: genUUID(), name: '收笔风格', type: ParameterType.Enum, value: 0, options: [{ value: 0, label: '无收笔样式' }] },
+    { uuid: genUUID(), name: '收笔数值', type: ParameterType.Number, value: 1, min: 0, max: 3 },
     { uuid: genUUID(), name: '转角风格', type: ParameterType.Enum, value: 1, options: [{ value: 0, label: '默认转角样式' }, { value: 1, label: '衬线转角' }] },
     { uuid: genUUID(), name: '转角数值', type: ParameterType.Number, value: 1, min: 1, max: 3 },
     { uuid: genUUID(), name: '字重变化', type: ParameterType.Number, value: 0, min: 0, max: 2 },
@@ -407,7 +449,7 @@ export async function importTemplate6(): Promise<void>{
     const parameters = paramsFromStroke(stroke)
     const 字重 = parameters.find(p => p.name === '字重')
     if (字重) 字重.value = 35
-    addKaiLiExtraParams(parameters, 35)
+    addFangsongExtraParams(parameters, 35, name)
     const res = await fetch(getScriptUrl(`/templates/stroke_template_fangsong/${name}.js`), { cache: "no-store" })
     const stroke_script = await res.text()
     const glyph = createBaseGlyph(
@@ -440,7 +482,7 @@ export async function importTemplate7(): Promise<void>{
     const parameters = paramsFromStroke(stroke)
     const 字重 = parameters.find(p => p.name === '字重')
     if (字重) 字重.value = 60
-    addKaiLiExtraParams(parameters, 60)
+    addKaiExtraParams(parameters, 60, name)
     const res = await fetch(getScriptUrl(`/templates/stroke_template_kai/${name}.js`), { cache: "no-store" })
     const stroke_script = await res.text()
     const glyph = createBaseGlyph(

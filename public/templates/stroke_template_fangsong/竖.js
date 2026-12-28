@@ -203,6 +203,58 @@ const updateGlyphByParams = (params, global_params) => {
   }
 }
 
+// ===== 衬线几何辅助（圆角衬线 / 梯形衬线）=====
+const _vecSub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y })
+const _vecAdd = (a, b) => ({ x: a.x + b.x, y: a.y + b.y })
+const _vecMul = (a, s) => ({ x: a.x * s, y: a.y * s })
+const _vecLen = (a) => Math.sqrt(a.x * a.x + a.y * a.y)
+const _vecNorm = (a) => { const l = _vecLen(a) || 1; return { x: a.x / l, y: a.y / l } }
+
+// 圆弧衬线：从 p0 到 p1，向 d 方向（单位向量）凸出 h（类半圆，R=(w²+4h²)/(8h)，center=apex-d·R）。
+// 返回 { curves, startPoint, endPoint }。
+const _arcBulge = (p0, p1, d, h, trim0, trim1) => {
+  trim0 = trim0 || 0
+  trim1 = trim1 || 0
+  const mid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 }
+  const apex = { x: mid.x + d.x * h, y: mid.y + d.y * h }
+  const w = Math.sqrt((p1.x - p0.x) * (p1.x - p0.x) + (p1.y - p0.y) * (p1.y - p0.y))
+  const R = (w * w + 4 * h * h) / (8 * h)
+  const center = { x: apex.x - d.x * R, y: apex.y - d.y * R }
+  const a0 = Math.atan2(p0.y - center.y, p0.x - center.x)
+  const a1 = Math.atan2(p1.y - center.y, p1.x - center.x)
+  const aApex = Math.atan2(apex.y - center.y, apex.x - center.x)
+  let sweep = a1 - a0
+  while (sweep > Math.PI) sweep -= 2 * Math.PI
+  while (sweep <= -Math.PI) sweep += 2 * Math.PI
+  let apexOffset = aApex - a0
+  while (apexOffset > Math.PI) apexOffset -= 2 * Math.PI
+  while (apexOffset <= -Math.PI) apexOffset += 2 * Math.PI
+  if (sweep >= 0 && apexOffset < 0) sweep -= 2 * Math.PI
+  else if (sweep <= 0 && apexOffset > 0) sweep += 2 * Math.PI
+  const sign = sweep >= 0 ? 1 : -1
+  const aStart = a0 + sign * (trim0 / R)
+  const aEnd = a0 + sweep - sign * (trim1 / R)
+  const total = aEnd - aStart
+  const segments = Math.max(1, Math.ceil(Math.abs(total) / (Math.PI / 2)))
+  const curves = []
+  for (let i = 0; i < segments; i++) {
+    const s = aStart + (total / segments) * i
+    const e = aStart + (total / segments) * (i + 1)
+    const q0 = { x: center.x + R * Math.cos(s), y: center.y + R * Math.sin(s) }
+    const q1 = { x: center.x + R * Math.cos(e), y: center.y + R * Math.sin(e) }
+    const half = (e - s) / 2
+    const k = (4 / 3) * Math.tan(half / 2)
+    const c1 = { x: q0.x + k * R * -Math.sin(s), y: q0.y + k * R * Math.cos(s) }
+    const c2 = { x: q1.x - k * R * -Math.sin(e), y: q1.y - k * R * Math.cos(e) }
+    curves.push({ start: q0, control1: c1, control2: c2, end: q1 })
+  }
+  return {
+    curves,
+    startPoint: { x: center.x + R * Math.cos(aStart), y: center.y + R * Math.sin(aStart) },
+    endPoint: { x: center.x + R * Math.cos(aEnd), y: center.y + R * Math.sin(aEnd) },
+  }
+}
+
 const getComponents = (skeleton) => {
   let {
     weights_variation_power,
@@ -314,12 +366,43 @@ const getComponents = (skeleton) => {
   }
 
   if (end_style_type === 1) {
-    // 绘制收笔衬线
+    // 三角衬线（现有，单尖角 end_p1）
     pen.lineTo(end_p0.x, end_p0.y)
     pen.lineTo(end_p1_radius_before.x, end_p1_radius_before.y)
     pen.quadraticBezierTo(end_p1.x, end_p1.y, end_p1_radius_after.x, end_p1_radius_after.y)
     pen.lineTo(end_p2_radius_before.x, end_p2_radius_before.y)
     pen.quadraticBezierTo(end_p2.x, end_p2.y, end_p2_radius_after.x, end_p2_radius_after.y)
+  } else if (end_style_type === 2) {
+    // 圆角衬线：半圆（弦 end_p0→end_p2，凸面向左=指向尖角 end_p1，凸出弦长/2）
+    const e_mid = _vecMul(_vecAdd(end_p0, end_p2), 0.5)
+    const e_dir = _vecNorm(_vecSub(end_p1, e_mid))
+    const e_h = _vecLen(_vecSub(end_p0, end_p2)) / 2
+    const end_arc = _arcBulge(end_p0, end_p2, e_dir, e_h, 0, 0)
+    pen.lineTo(end_p0.x, end_p0.y)
+    pen.lineTo(end_arc.startPoint.x, end_arc.startPoint.y)
+    for (let i = 0; i < end_arc.curves.length; i++) {
+      const c = end_arc.curves[i]
+      pen.bezierTo(c.control1.x, c.control1.y, c.control2.x, c.control2.y, c.end.x, c.end.y)
+    }
+    pen.lineTo(end_p2.x, end_p2.y)
+  } else if (end_style_type === 3) {
+    // 梯形衬线：尖角 end_p1 两个腰截一道线形成平顶
+    const e_u1 = _vecNorm(_vecSub(end_p0, end_p1))
+    const e_u2 = _vecNorm(_vecSub(end_p2, end_p1))
+    const e_mid = _vecMul(_vecAdd(end_p0, end_p2), 0.5)
+    const e_cut = _vecLen(_vecSub(end_p1, e_mid)) * 0.35
+    const ep1p = _vecAdd(end_p1, _vecMul(e_u1, e_cut))
+    const ep2p = _vecAdd(end_p1, _vecMul(e_u2, e_cut))
+    const ep1p_rb = FP.getPointOnLine(ep1p, end_p0, radius)
+    const ep1p_ra = FP.getPointOnLine(ep1p, ep2p, radius)
+    const ep2p_rb = FP.getPointOnLine(ep2p, ep1p, radius)
+    const ep2p_ra = FP.getPointOnLine(ep2p, end_p2, radius)
+    pen.lineTo(end_p0.x, end_p0.y)
+    pen.lineTo(ep1p_rb.x, ep1p_rb.y)
+    pen.quadraticBezierTo(ep1p.x, ep1p.y, ep1p_ra.x, ep1p_ra.y)
+    pen.lineTo(ep2p_rb.x, ep2p_rb.y)
+    pen.quadraticBezierTo(ep2p.x, ep2p.y, ep2p_ra.x, ep2p_ra.y)
+    pen.lineTo(end_p2.x, end_p2.y)
   } else {
     pen.lineTo(out_shu_end.x, out_shu_end.y)
     pen.lineTo(in_shu_end.x, in_shu_end.y)

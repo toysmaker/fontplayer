@@ -311,6 +311,11 @@ const getComponents = (skeleton, global_params) => {
   const p10_radius_before = FP.getPointOnLine(p10, p9, Math.min(radius, FP.distance(p10, p9) * 0.5))
   const p10_radius_after = FP.getPointOnLine(p10, p11, Math.min(radius, FP.distance(p10, p11) * 0.5))
 
+  // 切线（向右）与起笔下边斜线、收笔上边斜线（保留楷体顿笔原有倾斜度）
+  const _knorm = (x, y) => { const l = Math.sqrt(x * x + y * y) || 1; return { x: x / l, y: y / l } }
+  const heng_t = _knorm(end.x - start.x, end.y - start.y)
+  const heng_n = { x: -heng_t.y, y: heng_t.x }
+
   const p0_joint = new FP.Joint('p0', p0)
   const p1_joint = new FP.Joint('p1', p1)
   const p2_joint = new FP.Joint('p2', p2)
@@ -352,20 +357,100 @@ const getComponents = (skeleton, global_params) => {
   const pen = new FP.PenComponent()
   pen.beginPath()
 
+  // 起笔下切角(4)/下圆角(5)：从起笔左下角 in_heng_start 沿法向凸出（复刻黑体），上边 p0/p1 保留楷体原倾斜度
+  const drawStartCut = () => {
+    const v = Math.max(0, start_style_value)
+    if (start_style_type === 4) {
+      // 左上尖角 p1 沿左边缘(向右下)作长 d 的直线得到 D（d > 原左边缘长度，倾斜度与原左边缘一致）
+      const edgeDir = _knorm(p2.x - p1.x, p2.y - p1.y)
+      const edgeLen = FP.distance(p1, p2)
+      const d_len = edgeLen + v * _weight * 0.6
+      const D = { x: p1.x + edgeDir.x * d_len, y: p1.y + edgeDir.y * d_len }
+      // 从 D 向右上（30°，平缓，相对主干切线）作直线，交主干下轮廓于 E
+      const upDir = { x: heng_t.x * Math.cos(FP.degreeToRadius(30)) - heng_n.x * Math.sin(FP.degreeToRadius(30)), y: heng_t.y * Math.cos(FP.degreeToRadius(30)) - heng_n.y * Math.sin(FP.degreeToRadius(30)) }
+      const E = FP.getIntersection(
+        { type: 'line', start: D, end: { x: D.x + upDir.x * 300, y: D.y + upDir.y * 300 } },
+        { type: 'curve', points: [in_heng_start, p3, p6, p8, p9, in_heng_end] },
+      ).corner
+      const DE_len = FP.distance(D, E)
+      pen.lineTo(D.x, D.y)
+      // D→E 平滑拐角：控制点 = E 沿主干切线反向移动 DE*0.5
+      pen.quadraticBezierTo(E.x - heng_t.x * DE_len * 0.5, E.y - heng_t.y * DE_len * 0.5, E.x, E.y)
+    } else if (start_style_type === 5) {
+      const cutW = _weight * 1.3
+      const overshoot = _weight * (0.2 + 0.15 * v)
+      const back = _weight * 0.5
+      pen.bezierTo(out_heng_start.x + heng_n.x * _weight * 0.7, out_heng_start.y + heng_n.y * _weight * 0.7, in_heng_start.x + heng_t.x * cutW * 0.6 + heng_n.x * overshoot, in_heng_start.y + heng_t.y * cutW * 0.6 + heng_n.y * overshoot, in_heng_start.x + heng_t.x * cutW + heng_n.x * overshoot, in_heng_start.y + heng_t.y * cutW + heng_n.y * overshoot)
+      pen.quadraticBezierTo(in_heng_start.x + heng_t.x * (cutW + back * 0.5) + heng_n.x * overshoot, in_heng_start.y + heng_t.y * (cutW + back * 0.5) + heng_n.y * overshoot, in_heng_start.x + heng_t.x * (cutW + back), in_heng_start.y + heng_t.y * (cutW + back))
+    }
+  }
+
+  // 收笔上切角(4)/上圆角(5)：从收笔右上角 out_heng_end 沿法向取反凸出（复刻黑体），下边 p9/p10 保留楷体原倾斜度
+  const drawEndCut = () => {
+    const v = Math.max(0, end_style_value)
+    if (end_style_type === 4) {
+      // 右下尖角 p10 沿左上（p11-p10 方向）作长 d 得 D（D 在最右下顶点 p10 的左上方）
+      const edgeDir = _knorm(p11.x - p10.x, p11.y - p10.y)
+      const edgeLen = FP.distance(p10, p11)
+      const d_len = edgeLen + v * _weight * 0.6
+      const D = { x: p10.x + edgeDir.x * d_len, y: p10.y + edgeDir.y * d_len }
+      // 从 D 向左下 30°（相对主干切线）作直线，交主干上轮廓于 E
+      const downDir = { x: -heng_t.x * Math.cos(FP.degreeToRadius(30)) + heng_n.x * Math.sin(FP.degreeToRadius(30)), y: -heng_t.y * Math.cos(FP.degreeToRadius(30)) + heng_n.y * Math.sin(FP.degreeToRadius(30)) }
+      const E = FP.getIntersection(
+        { type: 'line', start: D, end: { x: D.x + downDir.x * 300, y: D.y + downDir.y * 300 } },
+        { type: 'curve', points: [out_heng_start, p0, p17, p15, p13, p12, out_heng_end] },
+      ).corner
+      const DE_len = FP.distance(D, E)
+      pen.lineTo(D.x, D.y)
+      // D→E 平滑拐角：控制点 = E 沿主干切线移动 DE*0.5
+      pen.quadraticBezierTo(E.x + heng_t.x * DE_len * 0.5, E.y + heng_t.y * DE_len * 0.5, E.x, E.y)
+    } else if (end_style_type === 5) {
+      const cutW = _weight * 1.3
+      const overshoot = _weight * (0.2 + 0.15 * v)
+      const back = _weight * 0.5
+      pen.bezierTo(in_heng_end.x - heng_n.x * _weight * 0.7, in_heng_end.y - heng_n.y * _weight * 0.7, out_heng_end.x - heng_t.x * cutW * 0.6 - heng_n.x * overshoot, out_heng_end.y - heng_t.y * cutW * 0.6 - heng_n.y * overshoot, out_heng_end.x - heng_t.x * cutW - heng_n.x * overshoot, out_heng_end.y - heng_t.y * cutW - heng_n.y * overshoot)
+      pen.quadraticBezierTo(out_heng_end.x - heng_t.x * (cutW + back * 0.5) - heng_n.x * overshoot, out_heng_end.y - heng_t.y * (cutW + back * 0.5) - heng_n.y * overshoot, out_heng_end.x - heng_t.x * (cutW + back), out_heng_end.y - heng_t.y * (cutW + back))
+    }
+  }
+
   // 按逆时针方向绘制轮廓
   if (FP.distance(start, end) > 250) {
-    pen.moveTo(p1_radius_before.x, p1_radius_before.y)
-    pen.quadraticBezierTo(p1.x, p1.y, p1_radius_after.x, p1_radius_after.y)
-    pen.lineTo(p2_radius_before.x, p2_radius_before.y)
-    pen.quadraticBezierTo(p2.x, p2.y, p2_radius_after.x, p2_radius_after.y)
-    pen.quadraticBezierTo(p3.x, p3.y, p4.x, p4.y)
+    if (start_style_type === 4) {
+      pen.moveTo(p1.x, p1.y)
+    } else if (start_style_type === 5) {
+      pen.moveTo(in_heng_start.x, in_heng_start.y)
+    } else {
+      pen.moveTo(p1_radius_before.x, p1_radius_before.y)
+      pen.quadraticBezierTo(p1.x, p1.y, p1_radius_after.x, p1_radius_after.y)
+      pen.lineTo(p2_radius_before.x, p2_radius_before.y)
+      pen.quadraticBezierTo(p2.x, p2.y, p2_radius_after.x, p2_radius_after.y)
+    }
+    drawStartCut()
+    if (start_style_type === 4 || start_style_type === 5) {
+      // 圆弧终点已在主干下边 p5，直接继续下边
+    } else {
+      pen.quadraticBezierTo(p3.x, p3.y, p4.x, p4.y)
+    }
     pen.quadraticBezierTo(p5.x, p5.y, p6.x, p6.y)
     pen.quadraticBezierTo(p7.x, p7.y, p8.x, p8.y)
-    pen.quadraticBezierTo(p9.x, p9.y, p10_radius_before.x, p10_radius_before.y)
-    pen.quadraticBezierTo(p10.x, p10.y, p10_radius_after.x, p10_radius_after.y)
-    pen.lineTo(p11_radius_before.x, p11_radius_before.y)
-    pen.quadraticBezierTo(p11.x, p11.y, p11_radius_after.x, p11_radius_after.y)
-    pen.quadraticBezierTo(p12.x, p12.y, p13.x, p13.y)
+    if (end_style_type === 4) {
+      pen.lineTo(in_heng_end.x, in_heng_end.y)
+      pen.lineTo(p11.x, p11.y)
+    } else if (end_style_type === 5) {
+      pen.lineTo(in_heng_end.x, in_heng_end.y)
+      pen.lineTo(out_heng_end.x, out_heng_end.y)
+    } else {
+      pen.quadraticBezierTo(p9.x, p9.y, p10_radius_before.x, p10_radius_before.y)
+      pen.quadraticBezierTo(p10.x, p10.y, p10_radius_after.x, p10_radius_after.y)
+      pen.lineTo(p11_radius_before.x, p11_radius_before.y)
+      pen.quadraticBezierTo(p11.x, p11.y, p11_radius_after.x, p11_radius_after.y)
+    }
+    drawEndCut()
+    if (end_style_type === 4 || end_style_type === 5) {
+      // 圆弧终点已在主干上边 p14，直接继续上边
+    } else {
+      pen.quadraticBezierTo(p12.x, p12.y, p13.x, p13.y)
+    }
     pen.quadraticBezierTo(p14.x, p14.y, p15.x, p15.y)
     pen.quadraticBezierTo(p16.x, p16.y, p17.x, p17.y)
     pen.quadraticBezierTo(p0.x, p0.y, p1_radius_before.x, p1_radius_before.y)
@@ -373,24 +458,52 @@ const getComponents = (skeleton, global_params) => {
     pen.moveTo(p15.x, p15.y)
     pen.quadraticBezierTo(p17.x, p17.y, p1_radius_before.x, p1_radius_before.y)
     pen.quadraticBezierTo(p1.x, p1.y, p1_radius_after.x, p1_radius_after.y)
-    pen.lineTo(p2_radius_before.x, p2_radius_before.y)
-    pen.quadraticBezierTo(p2.x, p2.y, p2_radius_after.x, p2_radius_after.y)
-    pen.quadraticBezierTo(p4.x, p4.y, p6.x, p6.y)
+    if (start_style_type === 4 || start_style_type === 5) {
+      pen.lineTo(in_heng_start.x, in_heng_start.y)
+    } else {
+      pen.lineTo(p2_radius_before.x, p2_radius_before.y)
+      pen.quadraticBezierTo(p2.x, p2.y, p2_radius_after.x, p2_radius_after.y)
+    }
+    drawStartCut()
+    if (start_style_type === 4 || start_style_type === 5) {
+      // 圆弧终点已在主干下边，直接继续下边
+    } else {
+      pen.quadraticBezierTo(p4.x, p4.y, p6.x, p6.y)
+    }
     pen.quadraticBezierTo(p8.x, p8.y, p10_radius_before.x, p10_radius_before.y)
     pen.quadraticBezierTo(p10.x, p10.y, p10_radius_after.x, p10_radius_after.y)
-    pen.lineTo(p11_radius_before.x, p11_radius_before.y)
-    pen.quadraticBezierTo(p11.x, p11.y, p11_radius_after.x, p11_radius_after.y)
-    pen.quadraticBezierTo(p13.x, p13.y, p15.x, p15.y)
+    if (end_style_type === 4 || end_style_type === 5) {
+      pen.lineTo(out_heng_end.x, out_heng_end.y)
+    } else {
+      pen.lineTo(p11_radius_before.x, p11_radius_before.y)
+      pen.quadraticBezierTo(p11.x, p11.y, p11_radius_after.x, p11_radius_after.y)
+    }
+    drawEndCut()
+    if (end_style_type === 4 || end_style_type === 5) {
+      // 圆弧终点已在主干上边，直接继续上边
+    } else {
+      pen.quadraticBezierTo(p13.x, p13.y, p15.x, p15.y)
+    }
   } else if (FP.distance(start, end) <= 150) {
     pen.moveTo(p11_radius_after.x, p11_radius_after.y)
     pen.quadraticBezierTo(p15.x, p15.y, p1_radius_before.x, p1_radius_before.y)
     pen.quadraticBezierTo(p1.x, p1.y, p1_radius_after.x, p1_radius_after.y)
-    pen.lineTo(p2_radius_before.x, p2_radius_before.y)
-    pen.quadraticBezierTo(p2.x, p2.y, p2_radius_after.x, p2_radius_after.y)
+    if (start_style_type === 4 || start_style_type === 5) {
+      pen.lineTo(in_heng_start.x, in_heng_start.y)
+    } else {
+      pen.lineTo(p2_radius_before.x, p2_radius_before.y)
+      pen.quadraticBezierTo(p2.x, p2.y, p2_radius_after.x, p2_radius_after.y)
+    }
+    drawStartCut()
     pen.quadraticBezierTo(p5.x, p5.y, p10_radius_before.x, p10_radius_before.y)
     pen.quadraticBezierTo(p10.x, p10.y, p10_radius_after.x, p10_radius_after.y)
-    pen.lineTo(p11_radius_before.x, p11_radius_before.y)
-    pen.quadraticBezierTo(p11.x, p11.y, p11_radius_after.x, p11_radius_after.y)
+    if (end_style_type === 4 || end_style_type === 5) {
+      pen.lineTo(out_heng_end.x, out_heng_end.y)
+    } else {
+      pen.lineTo(p11_radius_before.x, p11_radius_before.y)
+      pen.quadraticBezierTo(p11.x, p11.y, p11_radius_after.x, p11_radius_after.y)
+    }
+    drawEndCut()
   }
 
   pen.closePath()

@@ -419,13 +419,45 @@ const getComponents = (skeleton) => {
   const pen = new FP.PenComponent()
   pen.beginPath()
 
+  const _knorm = (x, y) => { const l = Math.sqrt(x * x + y * y) || 1; return { x: x / l, y: y / l } }
+
+  // 竖切线/法向（向下）
+  const shu_t = _knorm(shu_end.x - shu_start.x, shu_end.y - shu_start.y)
+  const shu_n = { x: -shu_t.y, y: shu_t.x }
+
+  // 起笔右切角(4)：右上尖角 start_p2 向右凸出得 D，D 向左下30°交竖主干右侧(in_shu)于 E
+  const drawStartCut = () => {
+    const v = Math.max(0, start_style_value)
+    if (start_style_type === 4) {
+      const edgeDir = _knorm(start_p2.x - start_p3.x, start_p2.y - start_p3.y)
+      const edgeLen = FP.distance(start_p2, start_p3)
+      const d_len = edgeLen + v * _weight * 0.6
+      const D = { x: start_p2.x + edgeDir.x * d_len, y: start_p2.y + edgeDir.y * d_len }
+      const downDir = { x: shu_n.x * Math.cos(FP.degreeToRadius(30)) + shu_t.x * Math.sin(FP.degreeToRadius(30)), y: shu_n.y * Math.cos(FP.degreeToRadius(30)) + shu_t.y * Math.sin(FP.degreeToRadius(30)) }
+      const E = FP.getIntersection(
+        { type: 'line', start: D, end: { x: D.x + downDir.x * 300, y: D.y + downDir.y * 300 } },
+        { type: 'line', start: in_shu_start, end: in_shu_end },
+      ).corner
+      const DE_len = FP.distance(D, E)
+      pen.quadraticBezierTo(E.x - shu_t.x * DE_len * 0.5, E.y - shu_t.y * DE_len * 0.5, D.x, D.y)
+      pen.lineTo(start_p2_radius_after.x, start_p2_radius_after.y)
+    }
+  }
+
   // 按逆时针方向绘制轮廓
-  pen.moveTo(start_p0.x, start_p0.y)
-  pen.quadraticBezierTo(start_p1.x, start_p1.y, start_p2_radius_before.x, start_p2_radius_before.y)
-  pen.quadraticBezierTo(start_p2.x, start_p2.y, start_p2_radius_after.x, start_p2_radius_after.y)
-  pen.lineTo(start_p3_radius_before.x, start_p3_radius_before.y)
-  pen.quadraticBezierTo(start_p3.x, start_p3.y, start_p3_radius_after.x, start_p3_radius_after.y)
-  pen.quadraticBezierTo(start_p4.x, start_p4.y, start_p5.x, start_p5.y)
+  if (start_style_type === 4) {
+    pen.moveTo(start_p2_radius_after.x, start_p2_radius_after.y)
+    pen.lineTo(start_p3_radius_before.x, start_p3_radius_before.y)
+    pen.quadraticBezierTo(start_p3.x, start_p3.y, start_p3_radius_after.x, start_p3_radius_after.y)
+    pen.quadraticBezierTo(start_p4.x, start_p4.y, start_p5.x, start_p5.y)
+  } else {
+    pen.moveTo(start_p0.x, start_p0.y)
+    pen.quadraticBezierTo(start_p1.x, start_p1.y, start_p2_radius_before.x, start_p2_radius_before.y)
+    pen.quadraticBezierTo(start_p2.x, start_p2.y, start_p2_radius_after.x, start_p2_radius_after.y)
+    pen.lineTo(start_p3_radius_before.x, start_p3_radius_before.y)
+    pen.quadraticBezierTo(start_p3.x, start_p3.y, start_p3_radius_after.x, start_p3_radius_after.y)
+    pen.quadraticBezierTo(start_p4.x, start_p4.y, start_p5.x, start_p5.y)
+  }
 
   // 绘制外侧竖弯圆角
   pen.lineTo(out_radius_start_shu_wan.x, out_radius_start_shu_wan.y)
@@ -440,7 +472,12 @@ const getComponents = (skeleton) => {
   pen.lineTo(in_radius_end_shu_wan.x, in_radius_end_shu_wan.y)
   pen.quadraticBezierTo(in_corner_shu_wan.x, in_corner_shu_wan.y, in_radius_start_shu_wan.x, in_radius_start_shu_wan.y)
 
-  pen.lineTo(start_p0.x, start_p0.y)
+  if (start_style_type === 4) {
+    pen.lineTo(in_shu_start.x, in_shu_start.y)
+    drawStartCut()
+  } else {
+    pen.lineTo(start_p0.x, start_p0.y)
+  }
 
   pen.closePath()
   return [ pen ]
