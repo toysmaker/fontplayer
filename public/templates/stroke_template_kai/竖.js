@@ -257,9 +257,9 @@ const getComponents = (skeleton) => {
   const startLeftAngle = FP.degreeToRadius(15 + 5 * start_style_value)
   const stratTopAngle = FP.degreeToRadius(-20)
   const start_length = Math.min(50, FP.distance(start, end) * 0.3)
-  const endRightAngle = FP.degreeToRadius(25 + 5 * end_style_value)
-  const endLeftAngle = FP.degreeToRadius(-(0 + 5 * end_style_value))
-  const endBottomAngle = FP.degreeToRadius(20)
+  const endRightAngle = FP.degreeToRadius(10 + 5 * end_style_value)
+  const endLeftAngle = FP.degreeToRadius(-(15 + 5 * end_style_value))
+  const endBottomAngle = FP.degreeToRadius(-20)
   const end_length = Math.min(60, FP.distance(start, end) * 0.3)
   const d = 6 + 3 * weights_variation_power
   const l = FP.distance(start, end)
