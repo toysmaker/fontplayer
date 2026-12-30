@@ -255,6 +255,15 @@ const panels = {
 				button: '格式化字形组件',
 				confirmMsg: '格式化字形组件会将字形组件改为普通钢笔组件，失去参数化功能，不可恢复，是否进行格式化？',
 			},
+			formatGlyphSelf: {
+				title: '格式化字形',
+				button: '格式化',
+				content: '把字形脚本生成的组件转换为普通轮廓组件，并删除字形脚本；字形内已有普通组件不受影响。此操作不可撤销，建议先保存工程，是否继续？',
+				confirm: '继续格式化',
+				cancel: '取消',
+				noScript: '当前字形没有可格式化的脚本组件。',
+				success: '字形已格式化（脚本组件已转换为普通轮廓组件）。',
+			},
 			layoutEditing: {
 				title: '编辑结构',
 				interactive: '交互设定',
@@ -833,6 +842,15 @@ const panels = {
 				title: 'Format Component',
 				button: 'Format Glyph Component',
 				confirmMsg: 'Formatting the glyph component will convert it to a normal pen component, losing parameterization, and this action cannot be undone. Do you want to proceed with formatting?',
+			},
+			formatGlyphSelf: {
+				title: 'Format Glyph',
+				button: 'Format',
+				content: 'Convert script-generated components to normal outline components and remove the glyph script; existing normal components are unaffected. This action cannot be undone. Continue?',
+				confirm: 'Continue',
+				cancel: 'Cancel',
+				noScript: 'The current glyph has no script-generated components to format.',
+				success: 'Glyph formatted (script-generated components converted to normal outline components).',
 			},
 			layoutEditing: {
 				title: 'Layout Editing',

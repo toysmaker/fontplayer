@@ -16,6 +16,7 @@ import { ComponentType } from '@/core/types'
 import { instanceManager } from '@/core/instance/InstanceManager'
 import { CustomGlyph } from '@/core/instance/CustomGlyph'
 import { executeGlyphScript } from '@/core/script/ScriptExecutor'
+import { defaultGlyphScriptTemplate } from '@/features/programming/glyphProgrammingUtils'
 import { selectedItemByUUID } from '@/core/utils/component'
 import { computeCoords, type ILayoutTransformGrid } from '@/core/utils/grid'
 import { transformPoints, getBound, getEllipsePoints, type IPoint } from '@/core/utils/math'
@@ -278,6 +279,75 @@ export const expandGlyphComponent = (
     components: allComponents,
     orderedItems,
   }
+}
+
+/**
+ * 格式化字形本身（非嵌套字形组件）：执行字形脚本，把脚本生成的组件（glyph-pen 等）
+ * 转换为普通轮廓组件写入 glyph.components，并删除字形脚本；字形内已有普通组件原样保留。
+ * 返回是否发生了变更。
+ */
+export const formatGlyphSelf = (glyph: ICustomGlyph): boolean => {
+  const instanceKey = `${glyph.uuid}__format_self`
+  if (instanceManager.isTemporary(instanceKey)) {
+    instanceManager.releaseTemporaryInstance(instanceKey)
+  }
+  executeGlyphScript(glyph, instanceKey)
+  const instance = instanceManager.acquireTemporaryInstance(
+    instanceKey,
+    () => new CustomGlyph(glyph),
+    'glyph',
+  ) as CustomGlyph
+  const generated: any[] = (instance as any)._components || []
+  const isGlyphSkeleton = glyph.skeleton?.type === 'glyphSkeleton'
+
+  // 字形本身没有 ox/oy 偏移，构造一个占位 glyphComponent 供 convertGeneratedComponent 使用
+  const fakeGlyphComponent: IGlyphComponent = {
+    uuid: glyph.uuid,
+    type: ComponentType.CustomGlyph,
+    name: glyph.name || 'glyph',
+    lock: false,
+    visible: true,
+    usedInCharacter: true,
+    ox: 0,
+    oy: 0,
+    value: glyph as any,
+  } as unknown as IGlyphComponent
+
+  const converted = isGlyphSkeleton
+    ? []
+    : generated
+        .filter((c: any) => !c.isGhost)
+        .map((c: any) => convertGeneratedComponent(c, fakeGlyphComponent))
+
+  // 保留字形内已有普通组件（pen/polygon/rectangle/ellipse），排除嵌套字形组件
+  const normal = (glyph.components || []).filter(
+    (c: any) => c && c.type !== ComponentType.CustomGlyph,
+  )
+
+  if (instanceManager.isTemporary(instanceKey)) {
+    instanceManager.releaseTemporaryInstance(instanceKey)
+  }
+
+  const hadScript = !!(glyph.script || glyph.script_reference)
+  if (converted.length === 0 && !hadScript) {
+    return false
+  }
+
+  const allComponents = [...normal, ...converted]
+  glyph.components = allComponents as any
+  glyph.orderedList = allComponents.map((c) => ({
+    type: 'component',
+    uuid: c.uuid,
+  }))
+  // 恢复默认字形脚本（只带 function 入口的空模板），而非彻底删除
+  glyph.script = defaultGlyphScriptTemplate(glyph.uuid)
+  glyph.script_reference = undefined
+  glyph.glyph_script = undefined
+  glyph.param_script = undefined
+  glyph.system_script = undefined
+  glyph.contourRef = undefined
+  glyph.previewRef = undefined
+  return true
 }
 
 export const formatContainerGlyphComponents = (

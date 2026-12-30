@@ -22,6 +22,7 @@ import {
   NDivider,
   NTag,
   useMessage,
+  useDialog,
 } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import * as R from 'ramda'
@@ -61,6 +62,7 @@ import { isDefaultScriptTemplate } from '@/features/programming/glyphProgramming
 import { DEFAULT_LAYER_SENTINEL } from '@/features/layerUtils'
 import { removeSkeletonFromGlyph } from '@/features/skeletonLifecycle'
 import { finalizePenEditModeForGlyph } from '@/features/tools/select/penLayoutSync'
+import { formatGlyphSelf } from '@/features/editor/services/FormatGlyphService'
 import { glyphSkeletonBindFromRefGlyph, glyphSkeletonRebind, skeletonToBones, measureGlyphSkeletonPenWeight, applyGlyphSkeletonTransformation } from '@/features/glyphSkeletonBind'
 import { GlyphSkeletonDragger } from '@/features/glyphSkeletonDragger'
 import { getRestrictRuleMinMax } from '@/templates/config/restrict'
@@ -894,7 +896,38 @@ const handleChangeParameter = (parameter: IParameter, value: number | string | n
 // 可变参数（Variable Interpolation）
 // -------------------------
 const message = useMessage()
+const dialog = useDialog()
 const addVariableDialogVisible = ref(false)
+
+// 格式化字形本身：执行字形脚本，把脚本生成的组件转换为普通轮廓组件并删除脚本；
+// 字形内已有普通组件原样保留。
+const _handleFormatGlyphSelf = () => {
+  const g = editGlyph.value
+  if (!g) return
+  dialog.warning({
+    title: t('panels.paramsPanel.formatGlyphSelf.title'),
+    content: t('panels.paramsPanel.formatGlyphSelf.content'),
+    positiveText: t('panels.paramsPanel.formatGlyphSelf.confirm'),
+    negativeText: t('panels.paramsPanel.formatGlyphSelf.cancel'),
+    onPositiveClick: () => {
+      const changed = formatGlyphSelf(g)
+      if (!changed) {
+        message.info(t('panels.paramsPanel.formatGlyphSelf.noScript'))
+        return
+      }
+      // 重新执行编辑实例的脚本（已恢复为默认空模板）：executeGlyphScript 内部会 clear()，
+      // 清掉旧脚本组件与骨架关键点，避免格式化后新旧组件同时渲染。
+      executeGlyphScript(g, g.uuid)
+      if (projectStore.selectedFile) {
+        projectStore.markFileUnsaved(projectStore.selectedFile.uuid)
+      }
+      const ctx = getEditCanvasContext()
+      ctx?.onRender()
+      message.success(t('panels.paramsPanel.formatGlyphSelf.success'))
+    },
+  })
+}
+const handleFormatGlyphSelf = createDebouncedHandler(_handleFormatGlyphSelf, 'GlyphParamsPanel.formatGlyphSelf')
 
 const glyphVariables = computed<IVariable[]>(() => {
   const g = editGlyph.value
@@ -1267,6 +1300,22 @@ onUnmounted(() => {
             </div>
           </n-form-item>
         </n-form>
+      </div>
+    </div>
+
+    <!-- 3.5) 格式化：脚本组件 → 普通轮廓组件 + 删除脚本 -->
+    <div class="section">
+      <div class="section-title">{{ t('panels.paramsPanel.formatGlyphSelf.title') }}</div>
+      <div class="section-body">
+        <n-button
+          size="small"
+          type="warning"
+          @click="handleFormatGlyphSelf"
+          @pointerup="handleFormatGlyphSelf"
+          style="width: 100%;"
+        >
+          {{ t('panels.paramsPanel.formatGlyphSelf.button') }}
+        </n-button>
       </div>
     </div>
 
