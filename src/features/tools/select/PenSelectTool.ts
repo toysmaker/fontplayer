@@ -30,9 +30,10 @@ import {
   movePointSynced,
   anchorControlIndices,
   nextAnchorIndex,
+  smoothAnchorAt,
 } from './penPathEdit'
 import type { PointXY, PathHit, SplitPoints } from './penPathEdit'
-import { setPenPathEditingActive } from '../penEditStatus'
+import { setPenPathEditingActive, showPenContextMenu, hidePenContextMenu } from '../penEditStatus'
 
 /**
  * 编辑模式下的固定边界框（按组件UUID索引）
@@ -76,12 +77,28 @@ export class PenSelectTool extends BaseTool {
   private lastY: number = -1
   private mousedown: boolean = false
   private initialOriginBounds: { x: number; y: number; w: number; h: number } | null = null
+  /** 多选点集合（Shift 点击/框选加入；锚点 + 控制点） */
+  private selectedPointUUIDs: Set<string> = new Set()
+  /** 框选矩形（mousedown 空白处开始，mouseup 结束） */
+  private marquee: { startX: number; startY: number; currentX: number; currentY: number } | null = null
+  /** 框选是否加选（Shift 修饰） */
+  private marqueeShift: boolean = false
+  /** 多选拖拽时每个选中点的起始位置（用于整体平移保持相对位置） */
+  private dragStartPositions: Map<string, { x: number; y: number }> = new Map()
+  /** mousedown 按下位置（用于区分「点击」与「拖拽」） */
+  private mouseDownX: number = 0
+  private mouseDownY: number = 0
+  /** 是否已经发生拖拽位移（mouseup 据此判断点击 vs 拖拽） */
+  private dragMoved: boolean = false
+  /** mousedown 时的 Shift 状态（点击结束才用于 toggle，避免拖拽时误 toggle） */
+  private pendingClickShift: boolean = false
 
   /**
-   * 检查是否正在拖拽（用于防止在拖拽过程中被停用）
+   * 检查是否正在拖拽（用于防止在拖拽过程中被停用）。
+   * 包含框选拖拽：框选时 selectPenPoint 为空，但 marquee 非空，同样处于拖拽中。
    */
   isDragging(): boolean {
-    return this.mousedown && !!this.selectPenPoint
+    return this.mousedown && (!!this.selectPenPoint || !!this.marquee)
   }
 
   // 事件处理器引用
@@ -89,6 +106,7 @@ export class PenSelectTool extends BaseTool {
   private mouseMoveHandler: ((e: MouseEvent) => void) | null = null
   private mouseUpHandler: ((e: MouseEvent) => void) | null = null
   private keyDownHandler: ((e: KeyboardEvent) => void) | null = null
+  private contextMenuHandler: ((e: MouseEvent) => void) | null = null
 
   private constructor(canvas: HTMLCanvasElement, config: IToolConfig) {
     super(canvas, config)
@@ -271,6 +289,10 @@ export class PenSelectTool extends BaseTool {
     this.hoverPenPoint = ''
     this.controlFlag = 'none'
     this.mousedown = false
+    this.selectedPointUUIDs.clear()
+    this.marquee = null
+    this.dragStartPositions.clear()
+    hidePenContextMenu()
     // 恢复默认光标并取消钢笔编辑标记
     try {
       this.canvas.style.cursor = ''
@@ -294,11 +316,13 @@ export class PenSelectTool extends BaseTool {
     this.mouseMoveHandler = this.onMouseMove.bind(this)
     this.mouseUpHandler = this.onMouseUp.bind(this)
     this.keyDownHandler = this.onKeyDown.bind(this)
+    this.contextMenuHandler = this.onContextMenu.bind(this)
 
     this.canvas.addEventListener('mousedown', this.mouseDownHandler)
     document.addEventListener('mousemove', this.mouseMoveHandler)
     document.addEventListener('mouseup', this.mouseUpHandler)
     this.canvas.addEventListener('keydown', this.keyDownHandler)
+    this.canvas.addEventListener('contextmenu', this.contextMenuHandler)
   }
 
   /**
@@ -320,6 +344,10 @@ export class PenSelectTool extends BaseTool {
     if (this.keyDownHandler) {
       this.canvas.removeEventListener('keydown', this.keyDownHandler)
       this.keyDownHandler = null
+    }
+    if (this.contextMenuHandler) {
+      this.canvas.removeEventListener('contextmenu', this.contextMenuHandler)
+      this.contextMenuHandler = null
     }
   }
 
@@ -490,6 +518,7 @@ export class PenSelectTool extends BaseTool {
       const point = _points[i]
       if (distance(_x, _y, point.x, point.y) <= d) {
         if (point.type === 'anchor') {
+          this.beginPointDrag(point.uuid, e.shiftKey, rawPoints, _x, _y)
           this.selectAnchor = point.uuid
           this.selectPenPoint = point.uuid
           this.controlFlag = 'none'
@@ -498,35 +527,49 @@ export class PenSelectTool extends BaseTool {
           this.mousedown = true
           this.triggerRender() // 选中锚点后触发重新渲染
           return
-        } else if (this.selectAnchor) {
-          // 选择控制点
-          const _index: number = (() => {
-            for (let j = 0; j < _points.length; j++) {
-              if (_points[j].uuid === this.selectAnchor) {
-                return j
+        } else if (point.type === 'control') {
+          // 框选选中的控制点：直接命中（不依赖单选 selectAnchor），支持框选后整体拖拽
+          if (this.selectedPointUUIDs.has(point.uuid)) {
+            this.beginPointDrag(point.uuid, e.shiftKey, rawPoints, _x, _y)
+            this.selectPenPoint = point.uuid
+            this.controlFlag = 'none'
+            this.lastX = _x
+            this.lastY = _y
+            this.mousedown = true
+            this.triggerRender()
+            return
+          } else if (this.selectAnchor) {
+            // 未框选的控制点：走原单选逻辑（控制点在 selectAnchor 的 allowed 中）
+            const _index: number = (() => {
+              for (let j = 0; j < _points.length; j++) {
+                if (_points[j].uuid === this.selectAnchor) {
+                  return j
+                }
               }
+              return -1
+            })()
+            const { left, right } = anchorControlIndices(rawPoints, _index, rawClosePath)
+            const allowed = getAllowedControlIndices(rawPoints, _index, rawClosePath)
+            if (allowed.has(i)) {
+              this.beginPointDrag(point.uuid, e.shiftKey, rawPoints, _x, _y)
+              this.selectPenPoint = point.uuid
+              this.controlFlag = i === left ? 'left' : i === right ? 'right' : 'none'
+              this.lastX = _x
+              this.lastY = _y
+              this.mousedown = true
+              this.triggerRender() // 选中控制点后触发重新渲染
+              return
+            } else if (i === 1 && _index === _points.length - 1) {
+              // 最后一个锚点（和第一个锚点重合），第二个控制点为第一个锚点的第一个控制点
+              this.beginPointDrag(point.uuid, e.shiftKey, rawPoints, _x, _y)
+              this.selectPenPoint = point.uuid
+              this.controlFlag = i === left ? 'left' : i === right ? 'right' : 'none'
+              this.lastX = _x
+              this.lastY = _y
+              this.mousedown = true
+              this.triggerRender() // 选中控制点后触发重新渲染
+              return
             }
-            return -1
-          })()
-          const { left, right } = anchorControlIndices(rawPoints, _index, rawClosePath)
-          const allowed = getAllowedControlIndices(rawPoints, _index, rawClosePath)
-          if (allowed.has(i)) {
-            this.selectPenPoint = point.uuid
-            this.controlFlag = i === left ? 'left' : i === right ? 'right' : 'none'
-            this.lastX = _x
-            this.lastY = _y
-            this.mousedown = true
-            this.triggerRender() // 选中控制点后触发重新渲染
-            return
-          } else if (i === 1 && _index === _points.length - 1) {
-            // 最后一个锚点（和第一个锚点重合），第二个控制点为第一个锚点的第一个控制点
-            this.selectPenPoint = point.uuid
-            this.controlFlag = i === left ? 'left' : i === right ? 'right' : 'none'
-            this.lastX = _x
-            this.lastY = _y
-            this.mousedown = true
-            this.triggerRender() // 选中控制点后触发重新渲染
-            return
           }
         }
       }
@@ -539,13 +582,60 @@ export class PenSelectTool extends BaseTool {
       return
     }
 
-    // 点击在组件边界框内但没有点击到锚点或控制点，清除之前的状态
+    // 未命中锚点/控制点/路径：开始框选（mouseup 时按移动距离区分「点击空白清选」或「框选」）
     this.selectPenPoint = ''
     this.selectAnchor = ''
     this.hoverPenPoint = ''
     this.controlFlag = 'none'
-    this.mousedown = false
-    this.triggerRender() // 清除选择后触发重新渲染
+    this.marquee = { startX: _x, startY: _y, currentX: _x, currentY: _y }
+    this.marqueeShift = e.shiftKey
+    this.mousedown = true
+    this.triggerRender()
+  }
+
+  /**
+   * mousedown 命中锚点/控制点时：记录拖拽起始位置与 Shift 状态，
+   * 但不立即改变多选集合（Shift toggle 延迟到 mouseup 点击时，
+   * 避免「Shift 框选后按住 Shift 拖拽」把拖拽点误移出集合）。
+   */
+  private beginPointDrag(pointUUID: string, shiftKey: boolean, rawPoints: IPoint[], downX: number, downY: number): void {
+    this.pendingClickShift = shiftKey
+    this.dragMoved = false
+    this.mouseDownX = downX
+    this.mouseDownY = downY
+
+    // 拖拽移动的是「选中集合（含当前点）」或「当前点」：
+    // 当前点在集合中 → 移动整个集合；否则只移动当前点（临时单选拖拽）。
+    const moveSet = this.selectedPointUUIDs.has(pointUUID)
+      ? this.selectedPointUUIDs
+      : new Set<string>([pointUUID])
+    this.dragStartPositions.clear()
+    for (const uuid of moveSet) {
+      const p = rawPoints.find((rp) => rp.uuid === uuid)
+      if (p) this.dragStartPositions.set(uuid, { x: p.x, y: p.y })
+    }
+  }
+
+  /**
+   * mouseup 且未发生拖拽（点击）：按 Shift 决定 toggle 或单选。
+   */
+  private commitPointClick(pointUUID: string): void {
+    if (this.pendingClickShift) {
+      // Shift 点击：toggle 加选/减选
+      if (this.selectedPointUUIDs.has(pointUUID)) {
+        this.selectedPointUUIDs.delete(pointUUID)
+      } else {
+        this.selectedPointUUIDs.add(pointUUID)
+      }
+    } else {
+      // 无 Shift 点击：点在多选集合中（集合>1）时保持多选，否则清空并单选
+      const alreadyInMulti =
+        this.selectedPointUUIDs.size > 1 && this.selectedPointUUIDs.has(pointUUID)
+      if (!alreadyInMulti) {
+        this.selectedPointUUIDs.clear()
+        this.selectedPointUUIDs.add(pointUUID)
+      }
+    }
   }
 
   /**
@@ -588,45 +678,58 @@ export class PenSelectTool extends BaseTool {
 
     const { points, closePath } = penComponent
 
-    if (this.mousedown && this.selectPenPoint) {
-      // 钢笔 points 是字形绝对坐标：鼠标坐标即绝对坐标，直接写回（不再做包围盒映射）
-      const mousePoint = { x: _x, y: _y }
+    if (this.mousedown && this.marquee) {
+      // 框选拖拽中：更新矩形
+      this.marquee.currentX = _x
+      this.marquee.currentY = _y
+      this.triggerRender()
+    } else if (this.mousedown && this.selectPenPoint) {
+      // 判断是否发生拖拽位移（超过阈值才算拖拽，否则 mouseup 视为点击）
+      if (!this.dragMoved && (Math.abs(_x - this.mouseDownX) > 1 || Math.abs(_y - this.mouseDownY) > 1)) {
+        this.dragMoved = true
+      }
 
-      const _points = R.clone(points)
-      _points.forEach((point: IPoint, index: number) => {
-        if (this.selectPenPoint === point.uuid) {
-          // 对于闭合路径，起始锚点和收尾锚点重合，应该一致移动
-          if (point.type === 'anchor' && closePath && (index < 2 || index > _points.length - 3)) {
-            if (index < 2) {
-              for(let i = _points.length - 2; i < _points.length; i++) {
-                if (_points[i].type === 'anchor' && _points[i].x === point.x && _points[i].y === point.y) {
-                  _points[i].x = roundToPrecision(mousePoint.x, 2)
-                  _points[i].y = roundToPrecision(mousePoint.y, 2)
-                }
-              }
-            } else if (index > _points.length - 3) {
-              for(let i = 0; i < 2; i++) {
-                if (points[i].type === 'anchor' && _points[i].x === point.x && _points[i].y === point.y) {
-                  _points[i].x = roundToPrecision(mousePoint.x, 2)
-                  _points[i].y = roundToPrecision(mousePoint.y, 2)
-                }
-              }
+      if (this.dragMoved) {
+        // 拖拽：按鼠标增量平移 dragStartPositions 里的所有点（多选整体移动 / 单选单点移动）
+        const dx = _x - this.lastX
+        const dy = _y - this.lastY
+        const _points = R.clone(points)
+        const movedUUIDs = new Set<string>()
+        _points.forEach((point: IPoint) => {
+          if (this.dragStartPositions.has(point.uuid)) {
+            point.x = roundToPrecision(point.x + dx, 2)
+            point.y = roundToPrecision(point.y + dy, 2)
+            movedUUIDs.add(point.uuid)
+          }
+        })
+        // 闭合路径首尾重合锚点同步（避免只移动一端导致首尾脱开）
+        if (closePath && _points.length >= 2) {
+          const first = _points[0]
+          const last = _points[_points.length - 1]
+          const coincide =
+            first.type === 'anchor' &&
+            last.type === 'anchor' &&
+            Math.abs(first.x - last.x) < 0.001 &&
+            Math.abs(first.y - last.y) < 0.001
+          if (coincide) {
+            const firstMoved = movedUUIDs.has(first.uuid)
+            const lastMoved = movedUUIDs.has(last.uuid)
+            if (firstMoved && !lastMoved) {
+              last.x = first.x
+              last.y = first.y
+            } else if (lastMoved && !firstMoved) {
+              first.x = last.x
+              first.y = last.y
             }
           }
-
-          point.x = roundToPrecision(mousePoint.x, 2)
-          point.y = roundToPrecision(mousePoint.y, 2)
         }
-      })
 
-      const modifyComponent = isGlyph ? (glyphStore as any).modifyComponent : (characterStore as any).modifyComponent
-      modifyComponent(uuid, {
-        value: {
-          points: _points
-        }
-      } as Partial<IComponent>)
-
-      this.triggerRender()
+        const modifyComponent = isGlyph ? (glyphStore as any).modifyComponent : (characterStore as any).modifyComponent
+        modifyComponent(uuid, {
+          value: { points: _points },
+        } as Partial<IComponent>)
+        this.triggerRender()
+      }
     }
 
     if (!this.mousedown) {
@@ -683,6 +786,7 @@ export class PenSelectTool extends BaseTool {
     // 骨架自由编辑模式：不做 modifyComponentValue（该操作由 GlyphEditPanel 的 rebind 负责）
     if (this.resolveSkeletonContext()) {
       this.mousedown = false
+      this.marquee = null
       return
     }
 
@@ -691,10 +795,94 @@ export class PenSelectTool extends BaseTool {
     const isGlyph = this.config.mode === 'glyph'
     
     const selectedComponent = isGlyph ? (glyphStore as any).selectedComponent : (characterStore as any).selectedComponent
-    if (!selectedComponent || !selectedComponent.visible) return
+    if (!selectedComponent || !selectedComponent.visible) {
+      this.mousedown = false
+      this.marquee = null
+      return
+    }
+
+    // 框选结束：计算框内命中点，更新选区（点击空白则清选）
+    if (this.marquee) {
+      this.finishMarqueeSelection(selectedComponent)
+      this.marquee = null
+      this.mousedown = false
+      this.dragStartPositions.clear()
+      this.triggerRender()
+      return
+    }
+
+    // 点击（未发生拖拽位移）：按 Shift 决定 toggle 加选/减选，或清空并单选
+    if (this.selectPenPoint && !this.dragMoved) {
+      this.commitPointClick(this.selectPenPoint)
+    }
 
     this.modifyComponentValue(selectedComponent, isGlyph)
     this.mousedown = false
+    this.dragStartPositions.clear()
+    this.dragMoved = false
+  }
+
+  /**
+   * 框选结束：按框选矩形计算命中点（锚点 + 控制点），替换或加选（Shift）。
+   * 移动距离小于阈值视为「点击空白」→ 清空选区。
+   */
+  private finishMarqueeSelection(component: IComponent): void {
+    const penComponent = component.value as unknown as IPenComponent
+    const rawPoints = penComponent.points || []
+    const m = this.marquee!
+    const minX = Math.min(m.startX, m.currentX)
+    const maxX = Math.max(m.startX, m.currentX)
+    const minY = Math.min(m.startY, m.currentY)
+    const maxY = Math.max(m.startY, m.currentY)
+    const w = maxX - minX
+    const h = maxY - minY
+
+    // 移动距离很小：视为点击空白，清选（Shift 时保持原选区）
+    if (w < 3 && h < 3) {
+      if (!this.marqueeShift) {
+        this.selectedPointUUIDs.clear()
+      }
+      this.selectAnchor = ''
+      this.selectPenPoint = ''
+      this.controlFlag = 'none'
+      this.hoverPenPoint = ''
+      return
+    }
+
+    // 框选命中：框内所有点（points 与 marquee 均为绝对坐标）
+    const hit = rawPoints.filter(
+      (p) => p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY,
+    )
+
+    if (!this.marqueeShift) {
+      this.selectedPointUUIDs.clear()
+    }
+    for (const p of hit) {
+      this.selectedPointUUIDs.add(p.uuid)
+    }
+
+    // 设置主选中：优先第一个命中的锚点，否则第一个命中点
+    if (this.selectedPointUUIDs.size > 0) {
+      const firstAnchor = rawPoints.find(
+        (p) => p.type === 'anchor' && this.selectedPointUUIDs.has(p.uuid),
+      )
+      if (firstAnchor) {
+        this.selectAnchor = firstAnchor.uuid
+        this.selectPenPoint = firstAnchor.uuid
+        this.controlFlag = 'none'
+      } else {
+        const first = rawPoints.find((p) => this.selectedPointUUIDs.has(p.uuid))
+        if (first) {
+          this.selectPenPoint = first.uuid
+          this.selectAnchor = ''
+          this.controlFlag = 'none'
+        }
+      }
+    } else {
+      this.selectAnchor = ''
+      this.selectPenPoint = ''
+      this.controlFlag = 'none'
+    }
   }
 
   /**
@@ -737,6 +925,31 @@ export class PenSelectTool extends BaseTool {
       return
     }
 
+    if (e.code === 'Escape') {
+      e.preventDefault()
+      const characterStore = useCharacterStore()
+      const glyphStore = useGlyphStore()
+      const isGlyph = this.config.mode === 'glyph'
+      const selectedComponent = isGlyph ? (glyphStore as any).selectedComponent : (characterStore as any).selectedComponent
+      if (selectedComponent && selectedComponent.type === 'pen') {
+        const penComponent = selectedComponent.value as unknown as IPenComponent
+        if (penComponent.editMode) {
+          const modifyComponent = isGlyph ? (glyphStore as any).modifyComponent : (characterStore as any).modifyComponent
+          modifyComponent(selectedComponent.uuid, { value: { ...penComponent, editMode: false } })
+          editModeFixedBounds.delete(selectedComponent.uuid)
+          this.selectAnchor = ''
+          this.selectPenPoint = ''
+          this.hoverPenPoint = ''
+          this.controlFlag = 'none'
+          this.selectedPointUUIDs.clear()
+          this.marquee = null
+          this.dragStartPositions.clear()
+          this.triggerRender()
+        }
+      }
+      return
+    }
+
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
       e.preventDefault()
       const dx = e.code === 'ArrowRight' ? 1 : -1
@@ -759,6 +972,15 @@ export class PenSelectTool extends BaseTool {
       return
     }
 
+    if (e.code === 'KeyS') {
+      // 平滑选中锚点：S = 切线连续（非对称），Shift+S = 对称平滑
+      if (this.selectAnchor) {
+        e.preventDefault()
+        this.smoothSelectedAnchor(e.shiftKey)
+      }
+      return
+    }
+
     if (e.code === 'Delete' || e.code === 'Backspace') {
       // 仅当有选中锚点时删除锚点，并阻止事件冒泡到全局删除逻辑（EditorLayout 的 editor-delete），
       // 避免删除锚点的同时把整个组件也删掉；无选中锚点时交给全局逻辑删除组件
@@ -767,6 +989,73 @@ export class PenSelectTool extends BaseTool {
         e.stopPropagation()
         if (!e.repeat) {
           this.deleteSelectedAnchor()
+        }
+      }
+    }
+  }
+
+  /**
+   * 右键菜单事件：命中锚点/控制点时显示「平滑锚点」菜单（阻止原生右键菜单）
+   */
+  private onContextMenu(e: MouseEvent): void {
+    // 骨架自由编辑模式：暂不支持右键菜单，仅阻止原生菜单
+    if (this.resolveSkeletonContext()) {
+      e.preventDefault()
+      return
+    }
+
+    const characterStore = useCharacterStore()
+    const glyphStore = useGlyphStore()
+    const isGlyph = this.config.mode === 'glyph'
+    const selectedComponent = isGlyph ? (glyphStore as any).selectedComponent : (characterStore as any).selectedComponent
+    if (!selectedComponent || selectedComponent.type !== 'pen') return
+    const penComponent = selectedComponent.value as unknown as IPenComponent
+    if (!penComponent.editMode) return
+
+    const rect = this.canvas.getBoundingClientRect()
+    const offsetX = e.clientX - rect.left
+    const offsetY = e.clientY - rect.top
+    const { x, y, w, h, rotation } = selectedComponent
+    const { x: _x, y: _y } = rotatePoint(
+      { x: this.getCoord(offsetX), y: this.getCoord(offsetY) },
+      { x: x + w / 2, y: y + h / 2 },
+      -rotation,
+    )
+
+    const d = getStrokeWidth() * 2
+    const _points = this.transformPenPoints(selectedComponent, false)
+    const rawPoints = penComponent.points || []
+    const rawClosePath = !!penComponent.closePath
+
+    // 命中锚点：选中并显示菜单
+    for (let i = 0; i < _points.length; i++) {
+      const point = _points[i]
+      if (point.type === 'anchor' && distance(_x, _y, point.x, point.y) <= d) {
+        e.preventDefault()
+        this.selectAnchor = point.uuid
+        this.selectPenPoint = point.uuid
+        this.controlFlag = 'none'
+        this.triggerRender()
+        showPenContextMenu(e.clientX, e.clientY)
+        return
+      }
+    }
+
+    // 命中控制点（需已选锚点）：显示菜单（平滑作用于锚点）
+    if (this.selectAnchor) {
+      const anchorIdx = rawPoints.findIndex((p) => p.uuid === this.selectAnchor)
+      if (anchorIdx >= 0) {
+        const allowed = getAllowedControlIndices(rawPoints, anchorIdx, rawClosePath)
+        for (let i = 0; i < _points.length; i++) {
+          const point = _points[i]
+          if (point.type === 'control' && allowed.has(i) && distance(_x, _y, point.x, point.y) <= d) {
+            e.preventDefault()
+            this.selectPenPoint = point.uuid
+            this.controlFlag = 'none'
+            this.triggerRender()
+            showPenContextMenu(e.clientX, e.clientY)
+            return
+          }
         }
       }
     }
@@ -1022,6 +1311,17 @@ export class PenSelectTool extends BaseTool {
           : p,
       )
     }
+    this.commitPoints(next, true)
+  }
+
+  /** 平滑选中锚点：让左右控制点共线（symmetric=true 为对称平滑，等距共线） */
+  smoothSelectedAnchor(symmetric: boolean): void {
+    if (!this.selectAnchor) return
+    const editable = this.getEditablePoints()
+    if (!editable) return
+    const anchorIdx = editable.points.findIndex((p) => p.uuid === this.selectAnchor)
+    if (anchorIdx < 0) return
+    const next = smoothAnchorAt(editable.points, anchorIdx, editable.closePath, symmetric)
     this.commitPoints(next, true)
   }
 
@@ -1761,6 +2061,39 @@ export class PenSelectTool extends BaseTool {
       ctx.fill()
       ctx.closePath()
       ctx.fillStyle = '#fff'
+    }
+
+    // 多选高亮：多选集合中的点画外圈（区分于单选高亮）
+    if (this.selectedPointUUIDs.size > 1) {
+      ctx.strokeStyle = '#79bbff'
+      for (let i = 0; i < _points.length; i++) {
+        if (this.selectedPointUUIDs.has(_points[i].uuid)) {
+          const p = _points[i]
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, d + 3, 0, 2 * Math.PI)
+          ctx.stroke()
+          ctx.closePath()
+        }
+      }
+    }
+
+    // 框选矩形渲染（marquee 坐标为逻辑绝对坐标，转画布坐标）
+    if (this.marquee) {
+      const m = this.marquee
+      const sx = Math.min(m.startX, m.currentX)
+      const sy = Math.min(m.startY, m.currentY)
+      const sw = Math.abs(m.currentX - m.startX)
+      const sh = Math.abs(m.currentY - m.startY)
+      const tl = mapCanvasCoords({ x: sx, y: sy })
+      const br = mapCanvasCoords({ x: sx + sw, y: sy + sh })
+      ctx.save()
+      ctx.fillStyle = 'rgba(121, 187, 255, 0.15)'
+      ctx.strokeStyle = '#79bbff'
+      ctx.lineWidth = 1
+      ctx.setLineDash([4, 4])
+      ctx.fillRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y)
+      ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y)
+      ctx.restore()
     }
 
     ctx.restore()

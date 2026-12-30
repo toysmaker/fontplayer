@@ -5,7 +5,7 @@
  */
 
 import { computed } from 'vue'
-import { NInputNumber, NForm, NFormItem, NSwitch, NInput, NColorPicker, NButton } from 'naive-ui'
+import { NInputNumber, NForm, NFormItem, NSwitch, NInput, NColorPicker, NButton, NTooltip } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import { useComponentEditor } from '../composables/useComponentEditor'
 import { EditStatus, IPenComponent } from '@/core/types'
@@ -153,11 +153,22 @@ const clearPenFillColor = () => handleChangeFillColor(null)
         <div class="section-title">{{ t('panels.paramsPanel.editMode.title') }}</div>
         <n-form label-placement="left" label-width="80px">
           <n-form-item :label="t('panels.paramsPanel.editMode.label')">
-            <n-switch
-              :value="(selectedComponent.value as IPenComponent)?.editMode"
-              :disabled="!!(selectedComponent as any)?.lock"
-              @update:value="handleChangeEditMode"
-            />
+            <div class="edit-mode-control">
+              <n-switch
+                :value="(selectedComponent.value as IPenComponent)?.editMode"
+                :disabled="!!(selectedComponent as any)?.lock"
+                @update:value="handleChangeEditMode"
+              />
+              <n-tooltip trigger="hover" placement="right">
+                <template #trigger>
+                  <font-awesome-icon
+                    :icon="['fas', 'circle-question']"
+                    class="edit-mode-tip-icon"
+                  />
+                </template>
+                <div class="edit-mode-tip">{{ t('panels.paramsPanel.editMode.tip') }}</div>
+              </n-tooltip>
+            </div>
           </n-form-item>
         </n-form>
       </div>
@@ -202,6 +213,29 @@ const clearPenFillColor = () => handleChangeFillColor(null)
     border-bottom: 1px solid var(--dark-4);
     color: var(--light-2);
   }
+}
+
+.edit-mode-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.edit-mode-tip-icon {
+  color: var(--light-0);
+  opacity: 0.7;
+  cursor: help;
+  font-size: 14px;
+}
+
+.edit-mode-tip-icon:hover {
+  opacity: 1;
+}
+
+.edit-mode-tip {
+  max-width: 260px;
+  line-height: 1.5;
+  font-size: 12px;
 }
 
 .fill-color-hint {

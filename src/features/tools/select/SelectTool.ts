@@ -21,6 +21,7 @@ import { DraggerManager } from '../glyphDragger'
 import { roundToPrecision } from '@/utils/number'
 import { skeletonFreeEdit, onSkeletonDragging, onSkeletonBind } from '@/stores/skeletonDragger'
 import { orderedListWithItemsForGlyph } from '@/core/utils/glyph'
+import { toolManager } from '@/features/tools'
 
 /**
  * 选择工具单例
@@ -37,6 +38,8 @@ export class SelectTool extends BaseTool {
   private initialBBox: { x: number; y: number; w: number; h: number } | null = null
   // 记录拖拽缩放/旋转时钢笔的初始 points，用于直接缩放/旋转 points（绝对坐标）
   private initialPenPoints: any[] | null = null
+  // 双击处理器：双击钢笔组件切换编辑模式
+  private dblClickHandler: ((e: MouseEvent) => void) | null = null
   // 记录移动操作时上一帧鼠标的屏幕空间坐标（不经旋转变换，避免旋转组件移动时跳动）
   private lastMX: number = -1
   private lastMY: number = -1
@@ -229,11 +232,13 @@ export class SelectTool extends BaseTool {
     this.mouseMoveHandler = this.onMouseMove.bind(this)
     this.mouseUpHandler = this.onMouseUp.bind(this)
     this.keyDownHandler = this.onKeyDown.bind(this)
+    this.dblClickHandler = this.onDblClick.bind(this)
 
     this.canvas.addEventListener('mousedown', this.mouseDownHandler)
     document.addEventListener('mousemove', this.mouseMoveHandler)
     document.addEventListener('mouseup', this.mouseUpHandler)
     this.canvas.addEventListener('keydown', this.keyDownHandler)
+    this.canvas.addEventListener('dblclick', this.dblClickHandler)
   }
 
   /**
@@ -255,6 +260,10 @@ export class SelectTool extends BaseTool {
     if (this.keyDownHandler) {
       this.canvas.removeEventListener('keydown', this.keyDownHandler)
       this.keyDownHandler = null
+    }
+    if (this.dblClickHandler) {
+      this.canvas.removeEventListener('dblclick', this.dblClickHandler)
+      this.dblClickHandler = null
     }
   }
 
@@ -447,6 +456,51 @@ export class SelectTool extends BaseTool {
       if (intersect) inside = !inside
     }
     return inside
+  }
+
+  /**
+   * 双击事件：双击钢笔组件进入编辑模式（等价于右侧面板的编辑模式开关）
+   */
+  private onDblClick(e: MouseEvent): void {
+    const characterStore = useCharacterStore()
+    const glyphStore = useGlyphStore()
+    const isGlyph = this.config.mode === 'glyph'
+
+    // 命中检测（与 onMouseDown 一致）：找双击命中的最上层组件
+    const clickPoint = { x: this.getCoord(e.offsetX), y: this.getCoord(e.offsetY) }
+    const hitPoint = this.inverseLayoutTransformPoint(clickPoint, isGlyph)
+
+    const orderedList = isGlyph
+      ? (glyphStore as any).orderedListWithItemsForCurrentGlyph
+      : (characterStore as any).orderedListWithItemsForCurrentCharacterFile
+
+    let clickedComponent: IComponent | null = null
+    for (let i = orderedList.length - 1; i >= 0; i--) {
+      const component = orderedList[i]
+      if (!component || !component.type || component.type === 'group' || !component.visible || component.lock) continue
+      const inBounds = component.type === 'glyph'
+        ? this.glyphComponentContainsPoint(hitPoint, component, 20) || inComponentBound(hitPoint, component, 20)
+        : inComponentBound(hitPoint, component, 20)
+      if (inBounds) {
+        clickedComponent = component
+        break
+      }
+    }
+
+    if (!clickedComponent || clickedComponent.type !== 'pen') return
+    const penComponent = clickedComponent.value as unknown as IPenComponent
+    if (penComponent.editMode) return // 已在编辑模式，退出用 Esc
+
+    const modifyComponent = isGlyph ? (glyphStore as any).modifyComponent : (characterStore as any).modifyComponent
+    // 先选中该组件，再进入编辑模式（保证右侧面板显示钢笔参数）
+    if (isGlyph) {
+      ;(glyphStore as any).setSelection(clickedComponent.uuid)
+    } else {
+      ;(characterStore as any).setSelection(clickedComponent.uuid)
+    }
+    modifyComponent(clickedComponent.uuid, { value: { ...penComponent, editMode: true } })
+    void toolManager.switchTool('select')
+    this.triggerRender()
   }
 
   /**

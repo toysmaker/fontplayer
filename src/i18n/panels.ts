@@ -62,6 +62,7 @@ const panels = {
 			editMode: {
 				title: '编辑模式',
 				label: '开启',
+				tip: '工具栏选择「选择工具」后，双击组件进入编辑模式；Esc 退出编辑模式。',
 			},
 			transformToCurve: {
 				title: '转换为钢笔路径',
@@ -264,6 +265,10 @@ const panels = {
 				noScript: '当前字形没有可格式化的脚本组件。',
 				success: '字形已格式化（脚本组件已转换为普通轮廓组件）。',
 			},
+			penContextMenu: {
+				smooth: '平滑（切线连续）',
+				symmetric: '对称平滑',
+			},
 			layoutEditing: {
 				title: '编辑结构',
 				interactive: '交互设定',
@@ -370,12 +375,16 @@ const panels = {
 			penEditHint: {
 				label: '钢笔路径编辑提示',
 				title: '钢笔路径编辑功能',
+				enterEdit: '工具栏选择「选择工具」后，双击组件进入编辑模式；Esc 退出编辑模式',
 				addAnchor: '悬停在路径上并点击：在路径上新建锚点（自动插值控制点，形状基本不变）',
 				deleteAnchor: 'Delete 键：删除选中的锚点',
 				switchAnchor: '←/→ 方向键：切换选中锚点（上一个/下一个）',
 				cycleControl: '↑/↓ 方向键：切换控制点选择（左控制点 → 无 → 右控制点）',
 				movePoint: 'Shift + 方向键：移动当前点（未选控制点时移动锚点，选中控制点时移动控制点）',
 				dragPoint: '鼠标拖拽：移动锚点/控制点',
+				selectMultiple: 'Shift + 点击：加选/减选锚点或控制点',
+				marqueeSelect: '拖拽空白处：框选多个锚点/控制点；Shift + 框选：加选',
+				smoothAnchor: 'S 键：平滑（切线连续）；Shift + S：对称平滑；右键锚点：平滑菜单',
 			},
 			glyphSnapHint: {
 				label: '笔画拖拽提示',
@@ -649,7 +658,8 @@ const panels = {
 			},
 			editMode: {
 				title: 'Edit Mode',
-				label: 'Open'
+				label: 'Open',
+				tip: 'Select the Select tool in the toolbar, then double-click a component to enter edit mode; Esc to exit.',
 			},
 			transformToCurve: {
 				title: 'Transform To Pen Curve',
@@ -852,6 +862,10 @@ const panels = {
 				noScript: 'The current glyph has no script-generated components to format.',
 				success: 'Glyph formatted (script-generated components converted to normal outline components).',
 			},
+			penContextMenu: {
+				smooth: 'Smooth (Tangent Continuous)',
+				symmetric: 'Symmetric Smooth',
+			},
 			layoutEditing: {
 				title: 'Layout Editing',
 				interactive: 'Interactive Settings',
@@ -958,12 +972,16 @@ const panels = {
 			penEditHint: {
 				label: 'Pen Path Editing Tips',
 				title: 'Pen Path Editing Features',
+				enterEdit: 'Select the Select tool in the toolbar, then double-click a component to enter edit mode; Esc to exit',
 				addAnchor: 'Hover on the path and click: add a new anchor point (control points are auto-interpolated, shape stays nearly unchanged)',
 				deleteAnchor: 'Delete key: remove the selected anchor point',
 				switchAnchor: '←/→ Arrow keys: switch selected anchor point (previous / next)',
 				cycleControl: '↑/↓ Arrow keys: switch control point selection (left control → none → right control)',
 				movePoint: 'Shift + Arrow keys: move current point (anchor when no control selected, control point when selected)',
 				dragPoint: 'Mouse drag: move anchor / control points',
+				selectMultiple: 'Shift + click: add/remove anchor or control point to/from selection',
+				marqueeSelect: 'Drag on empty area: marquee-select multiple points; Shift + drag: add to selection',
+				smoothAnchor: 'S: smooth (tangent continuous); Shift + S: symmetric smooth; right-click anchor: smooth menu',
 			},
 			glyphSnapHint: {
 				label: 'Stroke Drag Tips',

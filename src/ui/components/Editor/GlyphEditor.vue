@@ -58,6 +58,9 @@
         <RightPanel />
       </aside>
     </main>
+
+    <!-- 钢笔锚点右键菜单（canvas 浮层） -->
+    <PenContextMenu />
   </div>
 </template>
 
@@ -75,6 +78,7 @@ import ToolBar from '@/ui/components/ToolBar/ToolBar.vue'
 import GlyphComponentList from '@/ui/components/ComponentList/GlyphComponentList.vue'
 import RightPanel from '@/ui/components/RightPanel/RightPanel.vue'
 import BottomBar from '@/ui/components/BottomBar/BottomBar.vue'
+import PenContextMenu from '@/ui/components/Editor/PenContextMenu.vue'
 import EditFilesBar from '@/ui/components/FilesBar/EditFilesBar.vue'
 import type { ICustomGlyph } from '@/core/types'
 import { render } from '@/core/canvas/EditorCanvasRenderer'

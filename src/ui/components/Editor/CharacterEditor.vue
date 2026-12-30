@@ -82,6 +82,9 @@
     <AnimationEditorDialog v-model:visible="animationStore.editorVisible" />
     <AnimationExportDialog v-model:visible="animationStore.exportVisible" :clip="animationStore.exportClip" />
     <MicroInteractionDialog v-model:visible="animationStore.microEditorVisible" />
+
+    <!-- 钢笔锚点右键菜单（canvas 浮层） -->
+    <PenContextMenu />
   </div>
 </template>
 
@@ -99,6 +102,7 @@ import ToolBar from '@/ui/components/ToolBar/ToolBar.vue'
 import CharacterComponentList from '@/ui/components/ComponentList/CharacterComponentList.vue'
 import RightPanel from '@/ui/components/RightPanel/RightPanel.vue'
 import BottomBar from '@/ui/components/BottomBar/BottomBar.vue'
+import PenContextMenu from '@/ui/components/Editor/PenContextMenu.vue'
 import EditFilesBar from '@/ui/components/FilesBar/EditFilesBar.vue'
 import type { IComponent, ICharacterFileLite, ICharacterSkeleton } from '@/core/types'
 import { createDebouncedHandler } from '@/utils/debounce-click'

@@ -450,6 +450,71 @@ export function anchorControlIndices(points: IPoint[], anchorIdx: number, closeP
 }
 
 /**
+ * 平滑锚点：让左右控制点与锚点共线（切线连续）。
+ * - symmetric=false（切线连续）：保持左右控制点各自到锚点的距离不变，仅调整方向使其共线。
+ * - symmetric=true（对称平滑）：左右控制点到锚点距离取平均，共线且等距。
+ * 左右控制点都缺失（如直线段端点）时返回原数组副本。
+ */
+export function smoothAnchorAt(
+  points: IPoint[],
+  anchorIdx: number,
+  closePath: boolean,
+  symmetric: boolean,
+): IPoint[] {
+  const { left, right } = anchorControlIndices(points, anchorIdx, closePath)
+  if (left < 0 && right < 0) return points.slice()
+
+  const next = points.map((p) => ({ ...p }))
+  const anchor = next[anchorIdx]
+
+  // 两侧到锚点的向量（缺失侧为 0 向量）
+  const vL = left >= 0 ? { x: next[left].x - anchor.x, y: next[left].y - anchor.y } : { x: 0, y: 0 }
+  const vR = right >= 0 ? { x: next[right].x - anchor.x, y: next[right].y - anchor.y } : { x: 0, y: 0 }
+  const lenL = Math.hypot(vL.x, vL.y)
+  const lenR = Math.hypot(vR.x, vR.y)
+
+  // 单位方向（缺失侧为 0）
+  const uL = lenL > 0 ? { x: vL.x / lenL, y: vL.y / lenL } : { x: 0, y: 0 }
+  const uR = lenR > 0 ? { x: vR.x / lenR, y: vR.y / lenR } : { x: 0, y: 0 }
+
+  // 切线方向 t：左控制点沿 +t、右控制点沿 -t 共线；取 normalize(uL - uR)
+  let tx = uL.x - uR.x
+  let ty = uL.y - uR.y
+  let tLen = Math.hypot(tx, ty)
+  if (tLen < 1e-6) {
+    // 两侧已共线或缺失：回退到任一侧方向或水平方向
+    const ref = lenL > 0 ? uL : lenR > 0 ? uR : { x: 1, y: 0 }
+    tx = ref.x
+    ty = ref.y
+    tLen = Math.hypot(tx, ty)
+  }
+  if (tLen < 1e-6) return next
+  tx /= tLen
+  ty /= tLen
+
+  // 长度：切线连续保持各自长度，对称取平均
+  const useL = symmetric ? (lenL + lenR) / 2 : lenL
+  const useR = symmetric ? (lenL + lenR) / 2 : lenR
+
+  if (left >= 0) {
+    next[left] = {
+      ...next[left],
+      x: roundToPrecision(anchor.x + tx * useL, 2),
+      y: roundToPrecision(anchor.y + ty * useL, 2),
+    }
+  }
+  if (right >= 0) {
+    next[right] = {
+      ...next[right],
+      x: roundToPrecision(anchor.x - tx * useR, 2),
+      y: roundToPrecision(anchor.y - ty * useR, 2),
+    }
+  }
+
+  return next
+}
+
+/**
  * 按方向（+1 下一个 / -1 上一个）在锚点列表中循环切换
  * currentIdx 不在列表中时返回方向上的首个锚点索引
  */

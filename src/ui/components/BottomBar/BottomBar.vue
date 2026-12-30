@@ -13,12 +13,16 @@
           <div class="pen-edit-hint-pop">
             <div class="pen-edit-hint-title">{{ t('panels.bottomBar.penEditHint.title') }}</div>
             <ul class="pen-edit-hint-list">
+              <li>{{ t('panels.bottomBar.penEditHint.enterEdit') }}</li>
               <li>{{ t('panels.bottomBar.penEditHint.addAnchor') }}</li>
               <li>{{ t('panels.bottomBar.penEditHint.deleteAnchor') }}</li>
               <li>{{ t('panels.bottomBar.penEditHint.switchAnchor') }}</li>
               <li>{{ t('panels.bottomBar.penEditHint.cycleControl') }}</li>
               <li>{{ t('panels.bottomBar.penEditHint.movePoint') }}</li>
               <li>{{ t('panels.bottomBar.penEditHint.dragPoint') }}</li>
+              <li>{{ t('panels.bottomBar.penEditHint.selectMultiple') }}</li>
+              <li>{{ t('panels.bottomBar.penEditHint.marqueeSelect') }}</li>
+              <li>{{ t('panels.bottomBar.penEditHint.smoothAnchor') }}</li>
             </ul>
           </div>
         </n-popover>
