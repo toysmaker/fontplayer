@@ -21,7 +21,6 @@ import { DraggerManager } from '../glyphDragger'
 import { roundToPrecision } from '@/utils/number'
 import { skeletonFreeEdit, onSkeletonDragging, onSkeletonBind } from '@/stores/skeletonDragger'
 import { orderedListWithItemsForGlyph } from '@/core/utils/glyph'
-import { bakeComponentTransformIntoPoints } from '@/core/utils/math'
 
 /**
  * 选择工具单例
@@ -36,6 +35,8 @@ export class SelectTool extends BaseTool {
   private penSelectTool: PenSelectTool | null = null
   // 记录拖拽开始时的包围框，用于旋转+缩放时保持稳定的旋转中心
   private initialBBox: { x: number; y: number; w: number; h: number } | null = null
+  // 记录拖拽缩放/旋转时钢笔的初始 points，用于直接缩放/旋转 points（绝对坐标）
+  private initialPenPoints: any[] | null = null
   // 记录移动操作时上一帧鼠标的屏幕空间坐标（不经旋转变换，避免旋转组件移动时跳动）
   private lastMX: number = -1
   private lastMY: number = -1
@@ -585,9 +586,9 @@ export class SelectTool extends BaseTool {
 
     const clickedOnInnerArea = inComponentBound({ x: _x, y: _y }, selectedComponent)
 
-    // 钢笔组件：彻底禁用缩放/旋转手柄（w/h/rotation 不再有缩放语义），仅保留位移拖拽
-    const effScaleControl = selectedComponent.type === 'pen' ? false : clickedOnScaleControl
-    const effRotateControl = selectedComponent.type === 'pen' ? false : clickedOnRotateControl
+    // 钢笔的缩放/旋转手柄：拖拽时临时改 x/y/w/h/rotation 预览，mouseup 一次性烘焙进 points
+    const effScaleControl = clickedOnScaleControl
+    const effRotateControl = clickedOnRotateControl
 
     if (!effScaleControl && !effRotateControl && !clickedOnInnerArea) {
       // 点击空白处，标记为需要处理点击选择，但不立即处理
@@ -616,6 +617,10 @@ export class SelectTool extends BaseTool {
       }
       // 缩放开始时记录初始包围框，用于在有旋转的情况下保持稳定的旋转中心
       this.initialBBox = { x, y, w, h }
+      // 钢笔：记录初始 points，缩放时直接缩放 points（绝对坐标），渲染无需 getBound/transformPoints
+      if (selectedComponent.type === 'pen') {
+        this.initialPenPoints = (selectedComponent.value as IPenComponent).points?.map((p: any) => ({ ...p })) || null
+      }
     } else if (effRotateControl) {
       if (leftTop(_x, _y, left_top.x, left_top.y, d)) {
         this.selectControl = 'rotate-left-top'
@@ -625,6 +630,11 @@ export class SelectTool extends BaseTool {
         this.selectControl = 'rotate-left-bottom'
       } else if (rightBottom(_x, _y, right_bottom.x, right_bottom.y, d)) {
         this.selectControl = 'rotate-right-bottom'
+      }
+      // 钢笔：记录初始包围框与 points，旋转时直接旋转 points（绝对坐标）
+      if (selectedComponent.type === 'pen') {
+        this.initialBBox = { x, y, w, h }
+        this.initialPenPoints = (selectedComponent.value as IPenComponent).points?.map((p: any) => ({ ...p })) || null
       }
     } else if (clickedOnInnerArea) {
       this.selectControl = 'inner-area'
@@ -742,7 +752,26 @@ export class SelectTool extends BaseTool {
           }
           const newX = roundToPrecision(Cnew.x - newW / 2)
           const newY = roundToPrecision(Cnew.y - newH / 2)
-          modifyComponent(uuid, { w: newW, h: newH, x: newX, y: newY } as Partial<IComponent>)
+          if (selectedComponent.type === 'pen' && this.initialPenPoints) {
+            // 钢笔：直接缩放 points（绝对坐标），围绕固定顶点，渲染无需 getBound/transformPoints
+            const sx = b.w > 0 ? newW / b.w : 1
+            const sy = b.h > 0 ? newH / b.h : 1
+            const fixedLocal = fixedLocalMap[this.selectControl]
+            const penValue = selectedComponent.value as IPenComponent
+            const nextPoints = this.initialPenPoints.map((p: any) => ({
+              ...p,
+              x: roundToPrecision(fixedLocal.x + (p.x - fixedLocal.x) * sx, 2),
+              y: roundToPrecision(fixedLocal.y + (p.y - fixedLocal.y) * sy, 2),
+            }))
+            const bb = getBound(nextPoints)
+            modifyComponent(uuid, {
+              x: bb.x, y: bb.y, w: bb.w, h: bb.h,
+              rotation: 0, flipX: false, flipY: false,
+              value: { ...penValue, points: nextPoints, contour: undefined, preview: undefined },
+            } as Partial<IComponent>)
+          } else {
+            modifyComponent(uuid, { w: newW, h: newH, x: newX, y: newY } as Partial<IComponent>)
+          }
           break
         }
         case 'inner-area':
@@ -795,60 +824,54 @@ export class SelectTool extends BaseTool {
             }
           }
           break
-        case 'rotate-left-top': {
-          const left_top = { x, y }
-          const newRotation = roundToPrecision(
-            rotation + angleBetween(
-              { x: _x - (x + w / 2), y: _y - (y + h / 2) },
-              { x: left_top.x - (x + w / 2), y: left_top.y - (y + h / 2) }
-            ),
-            1
-          )
-          modifyComponent(uuid, {
-            rotation: newRotation,
-          } as Partial<IComponent>)
-          break
-        }
-        case 'rotate-right-top': {
-          const right_top = { x: x + w, y }
-          const newRotation = roundToPrecision(
-            rotation + angleBetween(
-              { x: _x - (x + w / 2), y: _y - (y + h / 2) },
-              { x: right_top.x - (x + w / 2), y: right_top.y - (y + h / 2) }
-            ),
-            1
-          )
-          modifyComponent(uuid, {
-            rotation: newRotation,
-          } as Partial<IComponent>)
-          break
-        }
-        case 'rotate-left-bottom': {
-          const left_bottom = { x, y: y + h }
-          const newRotation = roundToPrecision(
-            rotation + angleBetween(
-              { x: _x - (x + w / 2), y: _y - (y + h / 2) },
-              { x: left_bottom.x - (x + w / 2), y: left_bottom.y - (y + h / 2) }
-            ),
-            1
-          )
-          modifyComponent(uuid, {
-            rotation: newRotation,
-          } as Partial<IComponent>)
-          break
-        }
+        case 'rotate-left-top':
+        case 'rotate-right-top':
+        case 'rotate-left-bottom':
         case 'rotate-right-bottom': {
-          const right_bottom = { x: x + w, y: y + h }
-          const newRotation = roundToPrecision(
-            rotation + angleBetween(
-              { x: _x - (x + w / 2), y: _y - (y + h / 2) },
-              { x: right_bottom.x - (x + w / 2), y: right_bottom.y - (y + h / 2) }
-            ),
-            1
-          )
-          modifyComponent(uuid, {
-            rotation: newRotation,
-          } as Partial<IComponent>)
+          if (selectedComponent.type === 'pen' && this.initialPenPoints && this.initialBBox) {
+            // 钢笔：直接旋转 points（围绕初始包围盒中心），不用 w/h/rotation/transformPoints/getBound
+            const b = this.initialBBox
+            const center = { x: b.x + b.w / 2, y: b.y + b.h / 2 }
+            const handleLocal: Record<string, { x: number; y: number }> = {
+              'rotate-left-top': { x: b.x, y: b.y },
+              'rotate-right-top': { x: b.x + b.w, y: b.y },
+              'rotate-left-bottom': { x: b.x, y: b.y + b.h },
+              'rotate-right-bottom': { x: b.x + b.w, y: b.y + b.h },
+            }
+            const handle = handleLocal[this.selectControl]
+            const deltaAngle = angleBetween(
+              { x: _x - center.x, y: _y - center.y },
+              { x: handle.x - center.x, y: handle.y - center.y },
+            )
+            const penValue = selectedComponent.value as IPenComponent
+            const nextPoints = this.initialPenPoints.map((p: any) => {
+              const r = rotatePoint({ x: p.x, y: p.y }, center, deltaAngle)
+              return { ...p, x: roundToPrecision(r.x, 2), y: roundToPrecision(r.y, 2) }
+            })
+            const bb = getBound(nextPoints)
+            modifyComponent(uuid, {
+              x: bb.x, y: bb.y, w: bb.w, h: bb.h,
+              rotation: 0, flipX: false, flipY: false,
+              value: { ...penValue, points: nextPoints, contour: undefined, preview: undefined },
+            } as Partial<IComponent>)
+          } else {
+            // 非钢笔：沿用原旋转逻辑（改 rotation）
+            const handleLocal: Record<string, { x: number; y: number }> = {
+              'rotate-left-top': { x, y },
+              'rotate-right-top': { x: x + w, y },
+              'rotate-left-bottom': { x, y: y + h },
+              'rotate-right-bottom': { x: x + w, y: y + h },
+            }
+            const handle = handleLocal[this.selectControl]
+            const newRotation = roundToPrecision(
+              rotation + angleBetween(
+                { x: _x - (x + w / 2), y: _y - (y + h / 2) },
+                { x: handle.x - (x + w / 2), y: handle.y - (y + h / 2) }
+              ),
+              1
+            )
+            modifyComponent(uuid, { rotation: newRotation } as Partial<IComponent>)
+          }
           break
         }
       }
@@ -1129,39 +1152,7 @@ export class SelectTool extends BaseTool {
     }
 
     if (selectedComponent && selectedComponent.visible && selectedComponent.type !== 'picture') {
-      // 钢笔缩放/旋转结束：把组件级变换一次性烘焙进 points，归一化盒与 rotation/flip，
-      // 避免「原始点空间 + 组件变换」双坐标系在编辑锚点后退出/重进时包围盒跳变。
-      if (selectedComponent.type === 'pen' && this.mousedown) {
-        const sc = this.selectControl
-        if (sc.startsWith('scale-') || sc.startsWith('rotate-')) {
-          const penValue = selectedComponent.value as IPenComponent
-          const pts = penValue?.points
-          if (Array.isArray(pts) && pts.length > 0) {
-            const baked = bakeComponentTransformIntoPoints(pts, {
-              x: selectedComponent.x,
-              y: selectedComponent.y,
-              w: selectedComponent.w,
-              h: selectedComponent.h,
-              rotation: selectedComponent.rotation,
-              flipX: selectedComponent.flipX,
-              flipY: selectedComponent.flipY,
-            })
-            if (baked) {
-              const modifyComponent = isGlyph ? (glyphStore as any).modifyComponent : (characterStore as any).modifyComponent
-              modifyComponent(selectedComponent.uuid, {
-                x: baked.x,
-                y: baked.y,
-                w: baked.w,
-                h: baked.h,
-                rotation: 0,
-                flipX: false,
-                flipY: false,
-                value: { ...penValue, points: baked.points, contour: undefined, preview: undefined },
-              })
-            }
-          }
-        }
-      }
+      // 钢笔缩放/旋转已直接操作 points（实时），mouseup 无需再烘焙；仅触发 contour/preview 更新
       this.modifyComponentValue(selectedComponent, isGlyph)
     }
 
@@ -1190,6 +1181,7 @@ export class SelectTool extends BaseTool {
     this.mousemove = false
     this.selectControl = 'null'
     this.initialBBox = null
+    this.initialPenPoints = null
     this.lastMX = -1
     this.lastMY = -1
   }

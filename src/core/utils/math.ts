@@ -156,8 +156,8 @@ export function bakeComponentTransformIntoPoints(
   const flipX = !!transform.flipX
   const flipY = !!transform.flipY
 
-  // 钢笔盒只跟随锚点（控制点外凸不算入），避免烘焙归一化后盒被控制点钉死
-  const origin = getAnchorBound(points)
+  // 烘焙用全点包围盒（锚点+控制点），与 transformPoints 内部的 getBound 语义一致
+  const origin = getBound(points)
   const originW = origin.w || 1
   const originH = origin.h || 1
 
@@ -197,7 +197,7 @@ export function bakeComponentTransformIntoPoints(
     baked = baked.map((p) => rotatePoint(p, { x: cx, y: cy }, rotation))
   }
 
-  const bound = getAnchorBound(baked)
+  const bound = getBound(baked)
   return {
     points: baked,
     x: bound.x,

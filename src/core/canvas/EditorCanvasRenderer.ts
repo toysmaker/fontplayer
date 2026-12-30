@@ -513,6 +513,11 @@ export function renderCanvas(
       if (skipPrim) {
         continue
       }
+      const { x, y, w, h, rotation, flipX, flipY } = component
+      const _x = mapCanvasX(x) * scale
+      const _y = mapCanvasY(y) * scale
+      const _w = mapCanvasWidth(w) * scale
+      const _h = mapCanvasHeight(h) * scale
       const {
         points,
         closePath,
@@ -523,10 +528,11 @@ export function renderCanvas(
         ctx.beginPath()
       }
 
-      // 钢笔 points 是字形绝对坐标：直接渲染，不经过包围盒（w/h 缩放）与旋转
+      // 钢笔 points 是字形绝对坐标：永远直接渲染，不用 getBound/transformPoints/rotate。
+      // 位移/缩放/旋转/编辑锚点都直接操作 points，保证渲染与数据始终一致。
       let _points = applyLayoutTransformToPoints(
         options,
-        points.map((point: any) => ({ x: point.x, y: point.y }))
+        points.map((p: any) => ({ x: p.x, y: p.y }))
       )
       _points = _points.map((point) => {
         return mapCanvasCoords({
