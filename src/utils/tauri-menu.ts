@@ -399,6 +399,122 @@ export async function initTauriMenu() {
       }
     })
 
+    // 导出笔画骨架度量图：白底，仅渲染骨架线（辅助线）和关键点，不渲染轮廓、不填充
+    listen('export-skeleton-metrics', async () => {
+      if (import.meta.env.DEV) { console.log('[tauri-menu] export-skeleton-metrics triggered') }
+      try {
+        const { useProjectStore } = await import('@/stores/project')
+        const file = useProjectStore().selectedFile
+        if (!file || !file.stroke_glyphs?.length) {
+          alert('当前工程没有笔画字形')
+          return
+        }
+
+        // 弹出文件夹选择对话框
+        const { open } = await import('@tauri-apps/plugin-dialog')
+        const folderPath = await open({ directory: true, title: '选择导出文件夹' })
+        if (!folderPath) return
+
+        const { mkdir } = await import('@tauri-apps/plugin-fs')
+        const exportDir = `${folderPath}/stroke_skeletons`
+        await mkdir(exportDir, { recursive: true })
+
+        const { executeGlyphScript } = await import('@/core/script/ScriptExecutor')
+        const { instanceManager } = await import('@/core/instance')
+        const { CustomGlyph } = await import('@/core/instance/CustomGlyph')
+        const { writeFile } = await import('@tauri-apps/plugin-fs')
+
+        const SIZE = 1000
+
+        const readJointXY = (j: any): { x: number; y: number } | null => {
+          let x: number, y: number
+          if (typeof j?.getCoords === 'function') {
+            const c = j.getCoords(); x = c.x; y = c.y
+          } else if (j && (j.x != null || j._x != null)) {
+            x = j.x ?? j._x ?? 0; y = j.y ?? j._y ?? 0
+          } else {
+            return null
+          }
+          return { x, y }
+        }
+
+        let exported = 0
+        for (const glyph of file.stroke_glyphs) {
+          const canvas = document.createElement('canvas')
+          canvas.width = SIZE
+          canvas.height = SIZE
+          const ctx = canvas.getContext('2d')
+          if (!ctx) continue
+
+          // 白色背景
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(0, 0, SIZE, SIZE)
+
+          const instance = instanceManager.acquireTemporaryInstance(
+            glyph.uuid,
+            () => new CustomGlyph(glyph),
+            'glyph'
+          ) as any
+          try {
+            // 执行脚本：骨架字形走 strokeFnMap/脚本生成 joints + reflines
+            executeGlyphScript(glyph, glyph.uuid, { ignoreTempDataGuard: true })
+
+            const joints = instance?.getJoints?.() || []
+            const reflines = instance?.getRefLines?.() || []
+
+            // 构建 name -> {x,y} 映射
+            const jointMap: Record<string, { x: number; y: number }> = {}
+            for (const j of joints) {
+              const xy = readJointXY(j)
+              if (xy && j?.name != null) jointMap[j.name] = xy
+            }
+
+            // 骨架线（辅助线）：蓝色，连接 start/end 关键点
+            ctx.strokeStyle = '#1e88e5'
+            ctx.lineWidth = 2.5
+            ctx.lineCap = 'round'
+            for (const rl of reflines) {
+              const s = jointMap[rl.start]
+              const e = jointMap[rl.end]
+              if (!s || !e) continue
+              ctx.beginPath()
+              ctx.moveTo(s.x, s.y)
+              ctx.lineTo(e.x, e.y)
+              ctx.stroke()
+            }
+
+            // 关键点：红色圆点 + 白边（排除 ref 参考点）
+            const R = 6
+            for (const j of joints) {
+              if (j?.name != null && String(j.name).includes('ref')) continue
+              const xy = readJointXY(j)
+              if (!xy) continue
+              ctx.beginPath()
+              ctx.arc(xy.x, xy.y, R, 0, Math.PI * 2)
+              ctx.fillStyle = '#1e88e5'
+              ctx.fill()
+              ctx.strokeStyle = '#ffffff'
+              ctx.lineWidth = 2
+              ctx.stroke()
+            }
+
+            const blob: Blob = await new Promise(resolve => canvas.toBlob(b => resolve(b!), 'image/png'))
+            const arr = new Uint8Array(await blob.arrayBuffer())
+            const pngPath = `${exportDir}/${glyph.name}.png`
+            await writeFile(pngPath, arr)
+            exported++
+          } finally {
+            instanceManager.releaseTemporaryInstance(glyph.uuid)
+          }
+        }
+
+        alert(`已导出 ${exported} 个笔画骨架度量图到 ${exportDir}`)
+      } catch (err) {
+        console.error('Export stroke skeleton metrics failed:', err)
+        alert('导出失败: ' + (err as Error).message)
+      }
+    })
+
     // 保存笔画训练数据：按风格标签分组，使用指定字重
     listen('save-stroke-training-data', async () => {
       if (import.meta.env.DEV) { console.log('[tauri-menu] save-stroke-training-data triggered') }

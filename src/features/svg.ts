@@ -864,28 +864,18 @@ export const componentsToSvg = (
       const { points, strokeColor, closePath } = component.value as IPenComponent
       if (!points || !points.length) continue
       const fill = resolveFill(component)
-      const { x: origin_x, y: origin_y, w: origin_w, h: origin_h } = getBound(points)
+      // 钢笔 points 是字形绝对坐标：placedD = localD，无需包围盒放置变换
       const place: SvgPlaceTransform = {
-        tx: x - origin_x,
-        ty: y - origin_y,
-        sx: origin_w ? w / origin_w : 1,
-        sy: origin_h ? h / origin_h : 1,
-        rot: rotation,
-        cx: x + w / 2,
-        cy: y + h / 2,
+        tx: 0,
+        ty: 0,
+        sx: 1,
+        sy: 1,
+        rot: 0,
+        cx: 0,
+        cy: 0,
       }
       const localD = penPointsToSvgD(points, closePath)
-      // 与转换器/画布一致：绕原始包围盒中心旋转并缩放（transformPoints），而非放置后中心
-      const placedPoints = transformPoints(points, {
-        x,
-        y,
-        w,
-        h,
-        rotation,
-        flipX: component.flipX,
-        flipY: component.flipY,
-      })
-      const placedD = penPointsToSvgD(placedPoints, closePath)
+      const placedD = localD
       emitMergeablePath(fill, strokeColor, localD, placedD, place)
     } else if (component.type === ComponentType.Polygon) {
       const { points, strokeColor, closePath } = component.value as IPolygonComponent

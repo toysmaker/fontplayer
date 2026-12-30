@@ -52,6 +52,8 @@ const panels = {
 				rotation: '旋转',
 				flipX: '横向翻转',
 				flipY: '纵向翻转',
+				edit: '编辑变换',
+				done: '完成',
 			},
 			opacity: {
 				title: '样式',
@@ -629,6 +631,8 @@ const panels = {
 				rotation: 'Rotation',
 				flipX: 'flipX',
 				flipY: 'flipY',
+				edit: 'Edit Transform',
+				done: 'Done',
 			},
 			opacity: {
 				title: 'Style',

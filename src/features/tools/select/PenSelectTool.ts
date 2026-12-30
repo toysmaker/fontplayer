@@ -8,7 +8,7 @@ import type { IToolConfig } from '../base/types'
 import { useCharacterStore } from '@/stores/character'
 import { useGlyphStore } from '@/stores/glyph'
 import { useProjectStore } from '@/stores/project'
-import { distance, rotatePoint, transformPoints, getBound } from '@/core/utils/math'
+import { distance, rotatePoint, transformPoints, getBound, getAnchorBound } from '@/core/utils/math'
 import { mapCanvasX, mapCanvasY, mapCanvasWidth, mapCanvasHeight, mapCanvasCoords } from '@/utils/canvas'
 import { getCoord } from '../utils/coord'
 import type { IComponent, IPenComponent, IGlyphComponent } from '@/core/types'
@@ -213,8 +213,8 @@ export class PenSelectTool extends BaseTool {
           // 使用钢笔点的实际包围框作为 origin bounds
           const penPoints = entry.penComponent.points
           const penBound = penPoints && penPoints.length > 0
-            ? getBound(penPoints.reduce((arr: Array<{ x: number; y: number }>, p: IPoint) => {
-                arr.push({ x: p.x, y: p.y })
+            ? getAnchorBound(penPoints.reduce((arr: Array<{ x: number; y: number; type?: string }>, p: IPoint) => {
+                arr.push({ x: p.x, y: p.y, type: (p as any).type })
                 return arr
               }, []))
             : { x: skCtx.bounds.x, y: skCtx.bounds.y, w: 100, h: 100 }
@@ -247,9 +247,9 @@ export class PenSelectTool extends BaseTool {
         // 若工具切换后重新激活（编辑模式仍开着），保留原有边界避免坐标系跳变。
         // 条目应仅在 handleChangeEditMode(false) 关闭编辑模式时被删除。
         if (!editModeFixedBounds.has(selectedComponent.uuid)) {
-          const bounds = getBound(
-            points.reduce((arr: Array<{ x: number; y: number }>, point: IPoint) => {
-              arr.push({ x: point.x, y: point.y })
+          const bounds = getAnchorBound(
+            points.reduce((arr: Array<{ x: number; y: number; type?: string }>, point: IPoint) => {
+              arr.push({ x: point.x, y: point.y, type: (point as any).type })
               return arr
             }, [])
           )
@@ -588,40 +588,9 @@ export class PenSelectTool extends BaseTool {
 
     const { points, closePath } = penComponent
 
-    // 首次鼠标移动时，若 initialOriginBounds 未设置（activate 未能读到组件），在此补充设置。
-    // 与 activate() 保持相同策略：editModeFixedBounds 有条目时不覆盖，确保同一次编辑会话中原点不变。
-    if (!this.initialOriginBounds) {
-      if (!editModeFixedBounds.has(uuid)) {
-        const bounds = getBound(
-          points.reduce((arr: Array<{x: number, y: number }>, point: IPoint) => {
-            arr.push({ x: point.x, y: point.y })
-            return arr
-          }, [])
-        )
-        editModeFixedBounds.set(uuid, bounds)
-      }
-      this.initialOriginBounds = editModeFixedBounds.get(uuid)!
-    }
-
-    const { x: origin_x, y: origin_y, w: origin_w, h: origin_h } = this.initialOriginBounds
-
     if (this.mousedown && this.selectPenPoint) {
-      // 需要将鼠标坐标映射回原始点空间（考虑flipX/flipY）
-      let flippedPoint = {
-        x: origin_x + (_x - x) * origin_w / w,
-        y: origin_y + (_y - y) * origin_h / h,
-      }
-
-      // 反向翻转（从翻转后坐标恢复到原始坐标）
-      let mousePoint = { ...flippedPoint }
-      if (flipX) {
-        const origin_center_x = origin_x + origin_w / 2
-        mousePoint.x = 2 * origin_center_x - flippedPoint.x
-      }
-      if (flipY) {
-        const origin_center_y = origin_y + origin_h / 2
-        mousePoint.y = 2 * origin_center_y - flippedPoint.y
-      }
+      // 钢笔 points 是字形绝对坐标：鼠标坐标即绝对坐标，直接写回（不再做包围盒映射）
+      const mousePoint = { x: _x, y: _y }
 
       const _points = R.clone(points)
       _points.forEach((point: IPoint, index: number) => {
@@ -846,23 +815,11 @@ export class PenSelectTool extends BaseTool {
   }
 
   /**
-   * 组件空间坐标 → 原始点空间坐标（与鼠标拖拽的逆映射一致）
+   * 组件空间坐标 → 原始点空间坐标。
+   * 钢笔 points 是字形绝对坐标：组件空间 == 原始点空间，恒等返回。
    */
   private componentPointToOriginPoint(component: IComponent, p: PointXY): PointXY {
-    const { x, y, w, h, flipX, flipY } = component
-    const originBounds = this.initialOriginBounds ?? editModeFixedBounds.get(component.uuid)
-    if (!originBounds) return { x: p.x, y: p.y }
-    const { x: origin_x, y: origin_y, w: origin_w, h: origin_h } = originBounds
-    if (!w || !origin_w || !h || !origin_h) return { x: p.x, y: p.y }
-    let px = origin_x + ((p.x - x) * origin_w) / w
-    let py = origin_y + ((p.y - y) * origin_h) / h
-    if (flipX) {
-      px = 2 * (origin_x + origin_w / 2) - px
-    }
-    if (flipY) {
-      py = 2 * (origin_y + origin_h / 2) - py
-    }
-    return { x: px, y: py }
+    return { x: p.x, y: p.y }
   }
 
   /** 将组件空间的分割点转换为原始点空间 */
@@ -1152,10 +1109,8 @@ export class PenSelectTool extends BaseTool {
       options.advanceWidth = projectStore.selectedFile.fontSettings?.unitsPerEm || 1000
     }
     
-    // 在编辑模式下，使用固定的初始边界框；否则使用当前点的边界框
-    const fixedBounds = editMode ? editModeFixedBounds.get(uuid) : undefined
-    
-    const transformed_points = transformPoints(points, { x, y, w, h, rotation, flipX, flipY }, fixedBounds)
+    // 钢笔 points 是字形绝对坐标：直接生成轮廓（不经过包围盒 w/h 缩放）
+    const transformed_points = points.map((p: IPoint) => ({ x: p.x, y: p.y }))
     
     // 格式化点并生成轮廓
     const contour_points = formatPoints(transformed_points, options, 1)
@@ -1171,7 +1126,16 @@ export class PenSelectTool extends BaseTool {
     })
     const preview_contour = genPenContour(preview_points, 'none')
 
+    // 钢笔 points 是字形绝对坐标：拖锚点/控制点后同步盒 = getBound(points)（仅作选择框元数据）
+    const b = getBound(points.map((p: IPoint) => ({ x: p.x, y: p.y })))
     const patch: Partial<IComponent> = {
+      x: b.x,
+      y: b.y,
+      w: b.w,
+      h: b.h,
+      rotation: 0,
+      flipX: false,
+      flipY: false,
       value: {
         contour: contour,
         preview: preview_contour,
@@ -1185,35 +1149,11 @@ export class PenSelectTool extends BaseTool {
    * 转换钢笔组件中的点
    */
   private transformPenPoints(component: IComponent, canvasRatio: boolean): IPoint[] {
-    const { x, y, w, h, rotation, flipX, flipY, value: penComponentValue, uuid } = component
-    const { points, editMode } = penComponentValue as unknown as IPenComponent
+    const { value: penComponentValue } = component
+    const { points } = penComponentValue as unknown as IPenComponent
 
-    // 在编辑模式下，使用固定的初始边界框；否则使用当前点的边界框
-    const fixedBounds = editMode ? editModeFixedBounds.get(uuid) : undefined
-
-    // 直接使用transformPoints，确保与canvas.ts中的渲染逻辑完全一致
-    // 传入rotation: 0，因为旋转会通过ctx.rotate在render中处理
-    let _points = transformPoints(
-      points.reduce((arr: Array<{x: number, y: number }>, point: IPoint) => {
-        arr.push({
-          x: point.x,
-          y: point.y,
-        })
-        return arr
-      }, []),
-      {
-        x, y, w, h, rotation: 0, flipX, flipY,
-      },
-      fixedBounds
-    ).map((point: { x: number; y: number }, index: number) => {
-      // 保留原始点的uuid, type, origin等属性
-      const originalPoint = points[index]
-      return {
-        ...originalPoint,
-        x: point.x,
-        y: point.y,
-      }
-    })
+    // 钢笔 points 是字形绝对坐标：直接使用，不经过包围盒（w/h 缩放）
+    let _points = points.map((point: IPoint) => ({ ...point }))
 
     // 如果需要在画布坐标中渲染，应用相同的转换逻辑
     if (canvasRatio) {
@@ -1670,13 +1610,7 @@ export class PenSelectTool extends BaseTool {
 
     ctx.save()
 
-    // 应用旋转（保持与组件本身渲染一致）
-    if (rotation !== 0) {
-      ctx.translate(_x + _w / 2, _y + _h / 2)
-      ctx.rotate(rotation * Math.PI / 180)
-      ctx.translate(-(_x + _w / 2), -(_y + _h / 2))
-    }
-
+    // 钢笔 points 是字形绝对坐标：不旋转，直接取点
     const _points = this.transformPenPoints(selectedComponent, true)
 
     // 编辑态包围框随当前点集 AABB（画布坐标），不再固定为组件 x,y,w,h

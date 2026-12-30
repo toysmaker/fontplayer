@@ -431,17 +431,9 @@ export function formatGridComponents(
       if (useSkeletonGrid) {
         continue
       }
-      const { x, y, w, h, rotation, flipX, flipY } = component
       const { points } = component.value as IPenComponent
-      let _points = transformPoints(points, {
-        x,
-        y,
-        w,
-        h,
-        rotation,
-        flipX,
-        flipY,
-      })
+      // 钢笔 points 是字形绝对坐标：直接使用（不经过包围盒 w/h 缩放）
+      let _points = points.map((point: IPoint) => ({ x: point.x, y: point.y }))
       _points = _points.map((point: IPoint) => {
         const mapped = computeCoords(grid, translate(point))
         point.x = mapped.x

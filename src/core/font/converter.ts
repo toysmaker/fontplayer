@@ -94,8 +94,8 @@ export class ContourConverter {
         switch (component.type) {
           case 'pen': {
             const penValue = value as IPenComponent
-            let pts = transformPoints(penValue.points, { x, y, w, h, rotation, flipX, flipY })
-            pts = pts.map((p) => translate(p, offset))
+            // 钢笔 points 是字形绝对坐标：直接 + offset，不经过包围盒（w/h 缩放）
+            let pts = (penValue.points as any[]).map((p) => translate({ x: p.x, y: p.y }, offset))
             if (pts.length >= 4) contours.push(genPenContour(pts, true))
             break
           }
@@ -308,11 +308,9 @@ export class ContourConverter {
           // 注意：脚本组件的 contour/preview 初始化为 []（空数组），空数组在 JS 中是 truthy，
           // 需要额外检查 length 以确保未计算时也触发重新计算
           if (!penValue.contour || !penValue.contour.length || forceUpdate) {
-            let transformed_points = transformPoints(penValue.points, {
-              x, y, w, h, rotation, flipX, flipY,
-            })
-            transformed_points = transformed_points.map((point) => {
-              const p = translate(point, offset)
+            // 钢笔 points 是字形绝对坐标：直接 + offset，不经过包围盒（w/h 缩放）
+            let transformed_points = (penValue.points as any[]).map((point) => {
+              const p = translate({ x: point.x, y: point.y }, offset)
               if (grid && !useSkeletonGrid) {
                 return computeCoords(grid, p)
               } else {

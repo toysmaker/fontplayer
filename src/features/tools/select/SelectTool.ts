@@ -9,7 +9,7 @@ import { useCharacterStore } from '@/stores/character'
 import { useGlyphStore } from '@/stores/glyph'
 import { useCharacterGridEditStore } from '@/stores/characterGridEdit'
 import { computeGridCoords } from '@/core/utils/grid'
-import { distance, rotatePoint, inComponentBound, leftTop, leftBottom, rightTop, rightBottom, angleBetween } from '@/core/utils/math'
+import { distance, rotatePoint, inComponentBound, leftTop, leftBottom, rightTop, rightBottom, angleBetween, getBound, getAnchorBound } from '@/core/utils/math'
 import { mapCanvasX, mapCanvasY, mapCanvasWidth, mapCanvasHeight } from '@/utils/canvas'
 import type { IComponent, IPenComponent, IGlyphComponent, ICustomGlyph, IPolygonComponent, IRectangleComponent, IEllipseComponent } from '@/core/types'
 import { computeGlyphComponentBoundingBox } from '@/core/utils/glyphBounds'
@@ -21,6 +21,7 @@ import { DraggerManager } from '../glyphDragger'
 import { roundToPrecision } from '@/utils/number'
 import { skeletonFreeEdit, onSkeletonDragging, onSkeletonBind } from '@/stores/skeletonDragger'
 import { orderedListWithItemsForGlyph } from '@/core/utils/glyph'
+import { bakeComponentTransformIntoPoints } from '@/core/utils/math'
 
 /**
  * 选择工具单例
@@ -584,7 +585,11 @@ export class SelectTool extends BaseTool {
 
     const clickedOnInnerArea = inComponentBound({ x: _x, y: _y }, selectedComponent)
 
-    if (!clickedOnScaleControl && !clickedOnRotateControl && !clickedOnInnerArea) {
+    // 钢笔组件：彻底禁用缩放/旋转手柄（w/h/rotation 不再有缩放语义），仅保留位移拖拽
+    const effScaleControl = selectedComponent.type === 'pen' ? false : clickedOnScaleControl
+    const effRotateControl = selectedComponent.type === 'pen' ? false : clickedOnRotateControl
+
+    if (!effScaleControl && !effRotateControl && !clickedOnInnerArea) {
       // 点击空白处，标记为需要处理点击选择，但不立即处理
       // 等到 onMouseUp 时再处理，避免重复调用
       this.mousedown = false
@@ -599,7 +604,7 @@ export class SelectTool extends BaseTool {
     this.lastMY = this.getCoord(e.offsetY)
 
     // 根据点击位置设置 selectControl
-    if (clickedOnScaleControl) {
+    if (effScaleControl) {
       if (distance(_x, _y, left_top.x, left_top.y) <= d) {
         this.selectControl = 'scale-left-top'
       } else if (distance(_x, _y, right_top.x, right_top.y) <= d) {
@@ -611,7 +616,7 @@ export class SelectTool extends BaseTool {
       }
       // 缩放开始时记录初始包围框，用于在有旋转的情况下保持稳定的旋转中心
       this.initialBBox = { x, y, w, h }
-    } else if (clickedOnRotateControl) {
+    } else if (effRotateControl) {
       if (leftTop(_x, _y, left_top.x, left_top.y, d)) {
         this.selectControl = 'rotate-left-top'
       } else if (rightTop(_x, _y, right_top.x, right_top.y, d)) {
@@ -757,12 +762,37 @@ export class SelectTool extends BaseTool {
             const dy = my - this.lastMY
             // 不做画布边界钳制: 组件可以自由移动到画布外
             // (此前 Math.max(0, Math.min(canvas - w, ...)) 会把位置吸附到边缘, 产生"卡边跳动")
-            const newX = roundToPrecision(x + dx)
-            const newY = roundToPrecision(y + dy)
-            modifyComponent(uuid, {
-              x: newX,
-              y: newY,
-            } as Partial<IComponent>)
+            if (selectedComponent.type === 'pen') {
+              // 钢笔：位移直接烘焙进 points（所有点平移），保持 points 为字形绝对坐标，
+              // 彻底消除 w/h 缩放双坐标系（钢笔不再有 w/h 缩放语义）。
+              const penValue = selectedComponent.value as IPenComponent
+              const pts = penValue?.points
+              if (Array.isArray(pts) && pts.length > 0) {
+                const nextPoints = pts.map((p) => ({
+                  ...p,
+                  x: roundToPrecision((p.x ?? 0) + dx, 2),
+                  y: roundToPrecision((p.y ?? 0) + dy, 2),
+                }))
+                const b = getBound(nextPoints)
+                modifyComponent(uuid, {
+                  x: b.x,
+                  y: b.y,
+                  w: b.w,
+                  h: b.h,
+                  rotation: 0,
+                  flipX: false,
+                  flipY: false,
+                  value: { ...penValue, points: nextPoints, contour: undefined, preview: undefined },
+                } as Partial<IComponent>)
+              }
+            } else {
+              const newX = roundToPrecision(x + dx)
+              const newY = roundToPrecision(y + dy)
+              modifyComponent(uuid, {
+                x: newX,
+                y: newY,
+              } as Partial<IComponent>)
+            }
           }
           break
         case 'rotate-left-top': {
@@ -1099,6 +1129,39 @@ export class SelectTool extends BaseTool {
     }
 
     if (selectedComponent && selectedComponent.visible && selectedComponent.type !== 'picture') {
+      // 钢笔缩放/旋转结束：把组件级变换一次性烘焙进 points，归一化盒与 rotation/flip，
+      // 避免「原始点空间 + 组件变换」双坐标系在编辑锚点后退出/重进时包围盒跳变。
+      if (selectedComponent.type === 'pen' && this.mousedown) {
+        const sc = this.selectControl
+        if (sc.startsWith('scale-') || sc.startsWith('rotate-')) {
+          const penValue = selectedComponent.value as IPenComponent
+          const pts = penValue?.points
+          if (Array.isArray(pts) && pts.length > 0) {
+            const baked = bakeComponentTransformIntoPoints(pts, {
+              x: selectedComponent.x,
+              y: selectedComponent.y,
+              w: selectedComponent.w,
+              h: selectedComponent.h,
+              rotation: selectedComponent.rotation,
+              flipX: selectedComponent.flipX,
+              flipY: selectedComponent.flipY,
+            })
+            if (baked) {
+              const modifyComponent = isGlyph ? (glyphStore as any).modifyComponent : (characterStore as any).modifyComponent
+              modifyComponent(selectedComponent.uuid, {
+                x: baked.x,
+                y: baked.y,
+                w: baked.w,
+                h: baked.h,
+                rotation: 0,
+                flipX: false,
+                flipY: false,
+                value: { ...penValue, points: baked.points, contour: undefined, preview: undefined },
+              })
+            }
+          }
+        }
+      }
       this.modifyComponentValue(selectedComponent, isGlyph)
     }
 

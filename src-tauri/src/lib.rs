@@ -122,6 +122,7 @@ struct TestMenuTexts {
     test: &'static str,
     export_json: &'static str,
     export_stroke_pngs: &'static str,
+    export_skeleton_metrics: &'static str,
     generate_training_data_v1: &'static str,
     generate_training_data_v2: &'static str,
     save_stroke_training_data: &'static str,
@@ -209,6 +210,7 @@ fn get_menu_texts(lang: &str) -> MenuTexts {
                 test: "Test",
                 export_json: "Export JSON",
                 export_stroke_pngs: "Export Stroke PNGs",
+                export_skeleton_metrics: "Export Stroke Skeleton Metrics",
                 generate_training_data_v1: "Generate Training Data v1",
                 generate_training_data_v2: "Generate Training Data v2",
                 save_stroke_training_data: "Save Stroke Training Data",
@@ -294,6 +296,7 @@ fn get_menu_texts(lang: &str) -> MenuTexts {
                 test: "测试",
                 export_json: "导出JSON",
                 export_stroke_pngs: "导出笔画字形图片",
+                export_skeleton_metrics: "导出笔画骨架度量图",
                 generate_training_data_v1: "生成训练数据v1",
                 generate_training_data_v2: "生成训练数据v2",
                 save_stroke_training_data: "保存笔画训练数据",
@@ -634,6 +637,7 @@ fn build_menu_enabled_map() -> HashMap<String, Box<dyn Fn(&str) -> bool>> {
     map.insert("application-avatar".to_string(), Box::new(enable));
     map.insert("test-export-json".to_string(), Box::new(enable));
     map.insert("export-stroke-pngs".to_string(), Box::new(enable));
+    map.insert("export-skeleton-metrics".to_string(), Box::new(enable));
     map.insert("save-char-pngs".to_string(), Box::new(enable));
     map.insert("export-icon-dataset".to_string(), Box::new(enable));
     map.insert("generate-training-data-v1".to_string(), Box::new(enable));
@@ -808,6 +812,7 @@ fn get_menu_item_text<'a>(id: &str, texts: &'a MenuTexts) -> Option<&'a str> {
         "application-avatar" => Some(texts.applications.avatar),
         "test-export-json" => Some(texts.test.export_json),
         "export-stroke-pngs" => Some(texts.test.export_stroke_pngs),
+        "export-skeleton-metrics" => Some(texts.test.export_skeleton_metrics),
         "generate-training-data-v1" => Some(texts.test.generate_training_data_v1),
         "generate-training-data-v2" => Some(texts.test.generate_training_data_v2),
         "save-stroke-training-data" => Some(texts.test.save_stroke_training_data),
@@ -1159,6 +1164,9 @@ fn build_menu<R: tauri::Runtime>(app: &AppHandle<R>, texts: &MenuTexts) -> Resul
                         .build(app)
                         ?,
                     &MenuItemBuilder::with_id("export-stroke-pngs", texts.test.export_stroke_pngs)
+                        .build(app)
+                        ?,
+                    &MenuItemBuilder::with_id("export-skeleton-metrics", texts.test.export_skeleton_metrics)
                         .build(app)
                         ?,
                     &MenuItemBuilder::with_id("save-char-pngs", "保存字符图片")
@@ -1629,6 +1637,7 @@ pub fn run() {
                     "component-subtract" => component_subtract(app.app_handle().clone()),
                     "test-export-json" => { let _ = app.app_handle().emit("test-export-json", ()); }
                     "export-stroke-pngs" => { let _ = app.app_handle().emit("export-stroke-pngs", ()); }
+                    "export-skeleton-metrics" => { let _ = app.app_handle().emit("export-skeleton-metrics", ()); }
                     "save-char-pngs" => save_char_pngs(app.app_handle().clone()),
                     "export-icon-dataset" => { let _ = app.app_handle().emit("export-icon-dataset", ()); }
                     "generate-training-data-v1" => { let _ = app.app_handle().emit("generate-training-data-v1", ()); }

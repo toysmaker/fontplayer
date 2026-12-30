@@ -1,21 +1,22 @@
 import type { IComponent } from '@/core/types'
-import { getBound } from '@/core/utils/math'
+import { getBound, getAnchorBound, bakeComponentTransformIntoPoints } from '@/core/utils/math'
 import { roundToPrecision } from '@/utils/number'
 import { editModeFixedBounds } from './PenSelectTool'
 
 /**
  * 与 plan 前 PenEditPanel 关闭「编辑模式」时相同的 x,y,w,h 计算。
  * 仅在关闭编辑模式时调用；编辑过程中不要改包围盒，否则公式依赖的 w/h 语义会错。
+ * 钢笔盒只跟随锚点（忽略控制点），避免控制点外凸把盒宽钉死。
  */
 export function computePenLayoutUpdatesFromFixedBounds(
   comp: IComponent,
   fixedBounds: { x: number; y: number; w: number; h: number },
-  points: Array<{ x: number; y: number }>
+  points: Array<{ x: number; y: number; type?: string }>
 ): Pick<IComponent, 'x' | 'y' | 'w' | 'h'> | null {
   if (!points || points.length === 0) return null
 
   const { x: ox, y: oy, w: ow, h: oh } = fixedBounds
-  const newRaw = getBound(points.map((pt) => ({ x: pt.x, y: pt.y })))
+  const newRaw = getAnchorBound(points)
   const { x: nx, y: ny, w: nw, h: nh } = newRaw
   const { x, y, w, h } = comp
 
@@ -76,4 +77,45 @@ export function finalizePenEditModeForGlyph(g: any): void {
   for (const c of g.components) {
     if (c?.type === 'pen') finalizePenEditMode(c)
   }
+}
+
+/**
+ * 烘焙钢笔组件的组件级变换（x/y/w/h/rotation/flip）进 points，并把组件盒归一化为
+ * 新 points 的包围盒、rotation/flip 归零。
+ *
+ * 目标：让钢笔组件的 points 始终是「字形绝对坐标」，组件盒始终 = getBound(points)，
+ * 彻底消除「原始点空间 + 组件变换」双坐标系在编辑锚点后退出/重进时包围盒跳变的坑。
+ *
+ * 渲染器语义（与 bakeComponentTransformIntoPoints 对齐）：
+ *   transformPoints(points, {x,y,w,h,rotation:0,flip}) → 绕放置中心旋转 rotation
+ * 烘焙后组件旋转/翻转归零、盒=新 points 包围盒，视觉位置与烘焙前完全一致。
+ */
+export function bakePenTransform(comp: IComponent): boolean {
+  const penValue = comp.value as any
+  if (!penValue || !Array.isArray(penValue.points) || penValue.points.length === 0) {
+    return false
+  }
+  const baked = bakeComponentTransformIntoPoints(penValue.points, {
+    x: comp.x,
+    y: comp.y,
+    w: comp.w,
+    h: comp.h,
+    rotation: comp.rotation,
+    flipX: comp.flipX,
+    flipY: comp.flipY,
+  })
+  if (!baked) return false // 无有效变换，无需烘焙
+
+  comp.x = baked.x
+  comp.y = baked.y
+  comp.w = baked.w
+  comp.h = baked.h
+  comp.rotation = 0
+  comp.flipX = false
+  comp.flipY = false
+  penValue.points = baked.points
+  // 形状/变换已变，轮廓与预览缓存失效
+  penValue.contour = undefined
+  penValue.preview = undefined
+  return true
 }

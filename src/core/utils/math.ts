@@ -44,6 +44,25 @@ export function getBound(points: Array<{ x: number; y: number }>): {
 }
 
 /**
+ * 只计算锚点（type === 'anchor'）的包围框。
+ * 钢笔轮廓的控制点可能外凸于锚点（贝塞尔切线拉出），若用 getBound（锚点+控制点）
+ * 作为组件盒，拖锚点整体调窄时控制点不动 → 盒宽被控制点钉死 → 退出编辑模式盒恢复原宽。
+ * 钢笔的组件盒应只跟随锚点，故用锚点包围框。无锚点标记时回退到全点包围框。
+ */
+export function getAnchorBound(points: Array<{ x: number; y: number; type?: string }>): {
+  x: number
+  y: number
+  w: number
+  h: number
+} {
+  let anchors = points
+  if (points.some((p) => (p as any)?.type === 'anchor')) {
+    anchors = points.filter((p) => (p as any)?.type === 'anchor')
+  }
+  return getBound(anchors as Array<{ x: number; y: number }>)
+}
+
+/**
  * 旋转点
  */
 export function rotatePoint(
@@ -121,7 +140,7 @@ export function transformPoints(
  * @returns 烘焙后的 points 与新包围盒；若组件无有效变换(无需烘焙)则返回 null
  */
 export function bakeComponentTransformIntoPoints(
-  points: Array<{ x: number; y: number }>,
+  points: Array<{ x: number; y: number; type?: string }>,
   transform: {
     x?: number
     y?: number
@@ -137,7 +156,8 @@ export function bakeComponentTransformIntoPoints(
   const flipX = !!transform.flipX
   const flipY = !!transform.flipY
 
-  const origin = getBound(points)
+  // 钢笔盒只跟随锚点（控制点外凸不算入），避免烘焙归一化后盒被控制点钉死
+  const origin = getAnchorBound(points)
   const originW = origin.w || 1
   const originH = origin.h || 1
 
@@ -177,7 +197,7 @@ export function bakeComponentTransformIntoPoints(
     baked = baked.map((p) => rotatePoint(p, { x: cx, y: cy }, rotation))
   }
 
-  const bound = getBound(baked)
+  const bound = getAnchorBound(baked)
   return {
     points: baked,
     x: bound.x,

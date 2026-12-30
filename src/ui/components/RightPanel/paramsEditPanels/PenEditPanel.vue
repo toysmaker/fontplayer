@@ -10,7 +10,8 @@ import { useI18n } from 'vue-i18n'
 import { useComponentEditor } from '../composables/useComponentEditor'
 import { EditStatus, IPenComponent } from '@/core/types'
 import { editModeFixedBounds } from '@/features/tools/select/PenSelectTool'
-import { computePenLayoutUpdatesFromFixedBounds } from '@/features/tools/select/penLayoutSync'
+import { getBound } from '@/core/utils/math'
+import { roundToPrecision } from '@/utils/number'
 import { toolManager } from '@/features/tools'
 
 const { t } = useI18n()
@@ -19,35 +20,48 @@ const { selectedComponent, selectedComponentUUID, modifyComponent, editStatus } 
 
 const handleChangeX = (x: number | null) => {
   if (x === null) return
-  modifyComponent({ x })
+  bakeSelectedPen({ x })
 }
 
 const handleChangeY = (y: number | null) => {
   if (y === null) return
-  modifyComponent({ y })
+  bakeSelectedPen({ y })
 }
 
-const handleChangeW = (w: number | null) => {
-  if (w === null) return
-  modifyComponent({ w })
-}
-
-const handleChangeH = (h: number | null) => {
-  if (h === null) return
-  modifyComponent({ h })
-}
-
-const handleChangeRot = (rotation: number | null) => {
-  if (rotation === null) return
-  modifyComponent({ rotation })
-}
-
-const handleChangeFlipX = (flipX: boolean) => {
-  modifyComponent({ flipX })
-}
-
-const handleChangeFlipY = (flipY: boolean) => {
-  modifyComponent({ flipY })
+/**
+ * 钢笔仅保留位移：改 x/y 时把所有 points 平移（dx/dy），盒 = getBound(points)。
+ * 不做包围盒缩放/旋转烘焙（w/h/rotation 已移除）。
+ */
+const bakeSelectedPen = (overrides: { x?: number; y?: number } = {}) => {
+  const comp = selectedComponent.value as any
+  if (!comp || comp.type !== 'pen') {
+    modifyComponent(overrides as any)
+    return
+  }
+  const penValue = comp.value as IPenComponent
+  const points = penValue?.points
+  if (!Array.isArray(points) || points.length === 0) {
+    modifyComponent(overrides as any)
+    return
+  }
+  const dx = overrides.x != null ? overrides.x - (comp.x ?? 0) : 0
+  const dy = overrides.y != null ? overrides.y - (comp.y ?? 0) : 0
+  const nextPoints = points.map((p: any) => ({
+    ...p,
+    x: roundToPrecision((p.x ?? 0) + dx, 2),
+    y: roundToPrecision((p.y ?? 0) + dy, 2),
+  }))
+  const b = getBound(nextPoints)
+  modifyComponent({
+    x: b.x,
+    y: b.y,
+    w: b.w,
+    h: b.h,
+    rotation: 0,
+    flipX: false,
+    flipY: false,
+    value: { ...penValue, points: nextPoints, contour: undefined, preview: undefined },
+  } as any)
 }
 
 const handleChangeName = (name: string) => {
@@ -64,21 +78,9 @@ const handleChangeEditMode = (editMode: boolean) => {
     },
   }
 
-  // 关闭编辑模式时，根据编辑后的原始点位置重新计算组件的包围框。
-  // 编辑期间 editModeFixedBounds 固定原始点边界，transformPoints 用它映射到 {x,y,w,h}。
-  // 关闭后 transformPoints 改用 getBound(points) 作为原点，若此时 {x,y,w,h} 未更新，形状会跳位。
+  // 钢笔 points 是字形绝对坐标：退出编辑模式不再做包围盒归一化（w/h 无缩放语义）
   if (!editMode) {
-    const comp = selectedComponent.value
-    const uuid = comp.uuid
-    const fixedBounds = editModeFixedBounds.get(uuid)
-    const points = currentValue.points
-
-    if (fixedBounds && points && points.length > 0) {
-      const layout = computePenLayoutUpdatesFromFixedBounds(comp, fixedBounds, points)
-      if (layout) Object.assign(updates, layout)
-    }
-
-    editModeFixedBounds.delete(uuid)
+    editModeFixedBounds.delete(selectedComponent.value.uuid)
   }
 
   modifyComponent(updates)
@@ -125,7 +127,7 @@ const clearPenFillColor = () => handleChangeFillColor(null)
         </n-form>
       </div>
       
-      <!-- 变换 -->
+      <!-- 变换（钢笔仅位移：x/y 直接平移进 points，无 w/h 缩放、无旋转） -->
       <div class="transform-wrap">
         <div class="section-title">{{ t('panels.paramsPanel.transform.title') }}</div>
         <n-form label-placement="left" label-width="80px">
@@ -141,42 +143,6 @@ const clearPenFillColor = () => handleChangeFillColor(null)
               :value="selectedComponent.y"
               :precision="1"
               @update:value="handleChangeY"
-            />
-          </n-form-item>
-          <n-form-item :label="t('panels.paramsPanel.width')">
-            <n-input-number
-              :value="selectedComponent.w"
-              :precision="1"
-              :min="0"
-              @update:value="handleChangeW"
-            />
-          </n-form-item>
-          <n-form-item :label="t('panels.paramsPanel.height')">
-            <n-input-number
-              :value="selectedComponent.h"
-              :precision="1"
-              :min="0"
-              @update:value="handleChangeH"
-            />
-          </n-form-item>
-          <n-form-item :label="t('panels.paramsPanel.transform.rotation')">
-            <n-input-number
-              :value="selectedComponent.rotation"
-              :precision="1"
-              @update:value="handleChangeRot"
-            />
-          </n-form-item>
-          <!-- 翻转暂时隐藏（稳定性），数据字段仍保留 -->
-          <n-form-item v-if="false" :label="t('panels.paramsPanel.horizontalFlip')">
-            <n-switch
-              :value="selectedComponent.flipX"
-              @update:value="handleChangeFlipX"
-            />
-          </n-form-item>
-          <n-form-item v-if="false" :label="t('panels.paramsPanel.verticalFlip')">
-            <n-switch
-              :value="selectedComponent.flipY"
-              @update:value="handleChangeFlipY"
             />
           </n-form-item>
         </n-form>

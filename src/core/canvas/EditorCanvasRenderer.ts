@@ -513,15 +513,9 @@ export function renderCanvas(
       if (skipPrim) {
         continue
       }
-      const { x, y, w, h, rotation, flipX, flipY } = component
-      const _x = mapCanvasX(x) * scale
-      const _y = mapCanvasY(y) * scale
-      const _w = mapCanvasWidth(w) * scale
-      const _h = mapCanvasHeight(h) * scale
       const {
         points,
         closePath,
-        editMode,
       } = component.value as IPenComponent
       ctx.lineWidth = getStrokeWidth()
 
@@ -529,12 +523,11 @@ export function renderCanvas(
         ctx.beginPath()
       }
 
-      // 在编辑模式下，使用固定的初始边界框；否则使用当前点的边界框
-      const fixedBounds = editMode ? editModeFixedBounds.get(component.uuid) : undefined
-      let _points = transformPoints(points, {
-        x, y, w, h, rotation: 0, flipX, flipY,
-      }, fixedBounds)
-      _points = applyLayoutTransformToPoints(options, _points)
+      // 钢笔 points 是字形绝对坐标：直接渲染，不经过包围盒（w/h 缩放）与旋转
+      let _points = applyLayoutTransformToPoints(
+        options,
+        points.map((point: any) => ({ x: point.x, y: point.y }))
+      )
       _points = _points.map((point) => {
         return mapCanvasCoords({
           x: point.x * scale,
@@ -542,9 +535,6 @@ export function renderCanvas(
         })
       })
       ctx.translate(mapCanvasX(options.offset?.x || 0), mapCanvasY(options.offset?.y || 0))
-      ctx.translate(_x + _w / 2, _y + _h / 2)
-      ctx.rotate(rotation * Math.PI / 180)
-      ctx.translate(-(_x + _w / 2), -(_y + _h / 2))
       
       if (_points.length >= 1) {
         ctx.moveTo(_points[0].x, _points[0].y)

@@ -152,16 +152,18 @@ export function computeGlyphComponentBoundingBox(
         }
 
         if (points.length > 0) {
-          // 应用变换（缩放、旋转、翻转、偏移）
-          const transformedPoints = transformPoints(points, {
-            x: x || 0,
-            y: y || 0,
-            w: w || 1,
-            h: h || 1,
-            rotation: rotation || 0,
-            flipX: flipX || false,
-            flipY: flipY || false
-          })
+          // 钢笔 points 是字形绝对坐标：直接使用；其它组件才应用包围盒变换（缩放/旋转/翻转/偏移）
+          const transformedPoints = extComp.type === 'pen'
+            ? points.map((p) => ({ x: p.x, y: p.y }))
+            : transformPoints(points, {
+                x: x || 0,
+                y: y || 0,
+                w: w || 1,
+                h: h || 1,
+                rotation: rotation || 0,
+                flipX: flipX || false,
+                flipY: flipY || false
+              })
           // 加上组件的全局偏移
           transformedPoints.forEach(p => {
             allPoints.push({

@@ -414,15 +414,8 @@ export class PenTool extends BaseTool {
       options.advanceWidth = projectStore.selectedFile.fontSettings?.unitsPerEm || 1000
     }
 
-    const transformed_points = transformPoints(points, {
-      x,
-      y,
-      w,
-      h,
-      rotation,
-      flipX,
-      flipY,
-    })
+    // 钢笔 points 是字形绝对坐标：直接使用，不经过包围盒（w/h 缩放）
+    const transformed_points = points.map((point) => ({ x: point.x, y: point.y }))
     const contour_points = formatPoints(transformed_points, options, 1)
     const contour = genPenContour(contour_points)
 
