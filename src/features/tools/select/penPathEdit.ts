@@ -356,11 +356,18 @@ export function removeAnchorAt(points: IPoint[], anchorIdx: number, closePath: b
       Math.abs(points[anchorIdx].y - first.y) < 0.001
 
     if (isClosingTail) {
-      // 闭合路径尾锚点（与首锚点重合）：只删尾锚点本身。
-      // 前后控制点都连接首锚点（前=首锚点左控制点，后=首锚点右控制点复制），必须保留。
+      // 闭合路径尾锚点（与首锚点重合）：删尾锚点 + 悬空后继控制点(cOutN)。
+      // 前接控制点(cInN)是首锚点的左控制点，保留（用户要求删除尾锚点不误删首锚点控制点）。
+      toRemove.add(anchorIdx)
+      if (anchorIdx + 1 < len && points[anchorIdx + 1].type === 'control') toRemove.add(anchorIdx + 1)
+    } else if (anchorIdx === lastAnchorIdx) {
+      // 开放路径尾锚点：删除前接控制点(cInN) + 前一个锚点的右控制点(cOut(N-1)) + 锚点。
+      // 前一个锚点右控制点若不删，删除后它会悬空在末尾（渲染忽略但数据残留，表现为「前一个锚点的下控制点消失」）。
+      if (anchorIdx - 1 >= 0 && points[anchorIdx - 1].type === 'control') toRemove.add(anchorIdx - 1)
+      if (anchorIdx - 2 >= 0 && points[anchorIdx - 2].type === 'control') toRemove.add(anchorIdx - 2)
       toRemove.add(anchorIdx)
     } else {
-      // 尾锚点 / 中间锚点：删除前接控制点 + 锚点 + 后继（悬空）控制点
+      // 中间锚点：删除前接控制点 + 锚点 + 后继控制点
       if (anchorIdx - 1 >= 0 && points[anchorIdx - 1].type === 'control') toRemove.add(anchorIdx - 1)
       toRemove.add(anchorIdx)
       if (anchorIdx + 1 < len && points[anchorIdx + 1].type === 'control') toRemove.add(anchorIdx + 1)
