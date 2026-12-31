@@ -9,10 +9,11 @@ import { NInputNumber, NForm, NFormItem, NSwitch, NInput, NColorPicker, NButton,
 import { useI18n } from 'vue-i18n'
 import { useComponentEditor } from '../composables/useComponentEditor'
 import { EditStatus, IPenComponent } from '@/core/types'
-import { editModeFixedBounds } from '@/features/tools/select/PenSelectTool'
+import { editModeFixedBounds, PenSelectTool } from '@/features/tools/select/PenSelectTool'
 import { getBound } from '@/core/utils/math'
 import { roundToPrecision } from '@/utils/number'
 import { toolManager } from '@/features/tools'
+import { createDebouncedHandler } from '@/utils/debounce-click'
 
 const { t } = useI18n()
 
@@ -90,6 +91,28 @@ const handleChangeEditMode = (editMode: boolean) => {
     void toolManager.switchTool('select')
   }
 }
+
+// 钢笔编辑操作（选中锚点后可用）：平滑 / 对齐，按钮与快捷键等价
+const handleSmoothContinuous = createDebouncedHandler(() => {
+  PenSelectTool.getInstance().smoothSelectedAnchor(false)
+}, 'PenEditPanel.smoothContinuous')
+
+const handleSmoothSymmetric = createDebouncedHandler(() => {
+  PenSelectTool.getInstance().smoothSelectedAnchor(true)
+}, 'PenEditPanel.smoothSymmetric')
+
+const handleAlignHorizontal = createDebouncedHandler(() => {
+  PenSelectTool.getInstance().alignSelectedPoints('horizontal')
+}, 'PenEditPanel.alignHorizontal')
+
+const handleAlignVertical = createDebouncedHandler(() => {
+  PenSelectTool.getInstance().alignSelectedPoints('vertical')
+}, 'PenEditPanel.alignVertical')
+
+// 是否处于钢笔编辑模式（决定操作按钮是否可点）
+const isPenEditMode = computed(() => {
+  return !!(selectedComponent.value?.value as IPenComponent | undefined)?.editMode
+})
 
 const penFillColorDisplay = computed(() => {
   const v = (selectedComponent.value?.value as IPenComponent | undefined)?.fillColor
@@ -170,6 +193,41 @@ const clearPenFillColor = () => handleChangeFillColor(null)
               </n-tooltip>
             </div>
           </n-form-item>
+          <!-- 编辑操作按钮：编辑模式下可用，未开启时禁用（与快捷键等价） -->
+          <div class="edit-actions-row">
+            <n-tooltip trigger="hover" placement="top">
+              <template #trigger>
+                <span class="edit-action-btn" :class="{ 'is-disabled': !isPenEditMode }" @click="isPenEditMode && handleAlignHorizontal()" @pointerup="isPenEditMode && handleAlignHorizontal()">
+                  <font-awesome-icon :icon="['fas', 'arrows-left-right']" />
+                </span>
+              </template>
+              {{ t('panels.paramsPanel.editMode.alignHorizontal') }} (H)
+            </n-tooltip>
+            <n-tooltip trigger="hover" placement="top">
+              <template #trigger>
+                <span class="edit-action-btn" :class="{ 'is-disabled': !isPenEditMode }" @click="isPenEditMode && handleAlignVertical()" @pointerup="isPenEditMode && handleAlignVertical()">
+                  <font-awesome-icon :icon="['fas', 'arrows-up-down']" />
+                </span>
+              </template>
+              {{ t('panels.paramsPanel.editMode.alignVertical') }} (V)
+            </n-tooltip>
+            <n-tooltip trigger="hover" placement="top">
+              <template #trigger>
+                <span class="edit-action-btn" :class="{ 'is-disabled': !isPenEditMode }" @click="isPenEditMode && handleSmoothContinuous()" @pointerup="isPenEditMode && handleSmoothContinuous()">
+                  <font-awesome-icon :icon="['fas', 'wave-square']" />
+                </span>
+              </template>
+              {{ t('panels.paramsPanel.editMode.smooth') }} (S)
+            </n-tooltip>
+            <n-tooltip trigger="hover" placement="top">
+              <template #trigger>
+                <span class="edit-action-btn" :class="{ 'is-disabled': !isPenEditMode }" @click="isPenEditMode && handleSmoothSymmetric()" @pointerup="isPenEditMode && handleSmoothSymmetric()">
+                  <font-awesome-icon :icon="['fas', 'bezier-curve']" />
+                </span>
+              </template>
+              {{ t('panels.paramsPanel.editMode.symmetric') }} (Shift+S)
+            </n-tooltip>
+          </div>
         </n-form>
       </div>
       
@@ -236,6 +294,43 @@ const clearPenFillColor = () => handleChangeFillColor(null)
   max-width: 260px;
   line-height: 1.5;
   font-size: 12px;
+}
+
+.edit-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 2px 0 10px 0;
+}
+
+.edit-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  color: var(--light-0);
+  opacity: 0.6;
+  cursor: pointer;
+  font-size: 14px;
+  transition: opacity 0.15s, color 0.15s, background-color 0.15s;
+}
+
+.edit-action-btn:hover:not(.is-disabled) {
+  opacity: 1;
+  color: var(--light-2);
+  background-color: var(--dark-4);
+}
+
+.edit-action-btn:active:not(.is-disabled) {
+  opacity: 0.9;
+}
+
+.edit-action-btn.is-disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
 }
 
 .fill-color-hint {

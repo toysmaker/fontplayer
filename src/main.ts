@@ -38,6 +38,8 @@ import { faTrash } from '@fortawesome/free-solid-svg-icons/faTrash'
 import { faFolderOpen } from '@fortawesome/free-solid-svg-icons/faFolderOpen'
 import { faArchive } from '@fortawesome/free-solid-svg-icons/faArchive'
 import { faArrowsLeftRight } from '@fortawesome/free-solid-svg-icons/faArrowsLeftRight'
+import { faArrowsUpDown } from '@fortawesome/free-solid-svg-icons/faArrowsUpDown'
+import { faWaveSquare } from '@fortawesome/free-solid-svg-icons/faWaveSquare'
 import { faFile } from '@fortawesome/free-solid-svg-icons/faFile'
 import { faFileImport } from '@fortawesome/free-solid-svg-icons/faFileImport'
 import { faPencil } from '@fortawesome/free-solid-svg-icons/faPencil'
@@ -301,6 +303,8 @@ library.add(
 	faTrash,
   faShapes,
   faBezierCurve,
+  faArrowsUpDown,
+  faWaveSquare,
 )
 
 app.use(pinia)

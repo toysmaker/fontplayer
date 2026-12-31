@@ -63,6 +63,10 @@ const panels = {
 				title: '编辑模式',
 				label: '开启',
 				tip: '工具栏选择「选择工具」后，双击组件进入编辑模式；Esc 退出编辑模式。',
+				alignHorizontal: '水平对齐',
+				alignVertical: '垂直对齐',
+				smooth: '平滑（切线连续）',
+				symmetric: '对称平滑',
 			},
 			transformToCurve: {
 				title: '转换为钢笔路径',
@@ -268,6 +272,8 @@ const panels = {
 			penContextMenu: {
 				smooth: '平滑（切线连续）',
 				symmetric: '对称平滑',
+				alignHorizontal: '水平对齐',
+				alignVertical: '垂直对齐',
 			},
 			layoutEditing: {
 				title: '编辑结构',
@@ -660,6 +666,10 @@ const panels = {
 				title: 'Edit Mode',
 				label: 'Open',
 				tip: 'Select the Select tool in the toolbar, then double-click a component to enter edit mode; Esc to exit.',
+				alignHorizontal: 'Align Horizontal',
+				alignVertical: 'Align Vertical',
+				smooth: 'Smooth (Tangent Continuous)',
+				symmetric: 'Symmetric Smooth',
 			},
 			transformToCurve: {
 				title: 'Transform To Pen Curve',
@@ -865,6 +875,8 @@ const panels = {
 			penContextMenu: {
 				smooth: 'Smooth (Tangent Continuous)',
 				symmetric: 'Symmetric Smooth',
+				alignHorizontal: 'Align Horizontal',
+				alignVertical: 'Align Vertical',
 			},
 			layoutEditing: {
 				title: 'Layout Editing',

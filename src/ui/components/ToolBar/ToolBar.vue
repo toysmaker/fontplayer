@@ -667,6 +667,5 @@ const handleToList = createDebouncedHandler(_handleToList, 'ToolBar.handleToList
 
 .to-list-label { color: var(--primary-5); }
 .boolean-separator { width: 1px; height: 28px; background: var(--border-light); margin: 4px 8px; flex-shrink: 0; }
-.boolean-icon { cursor: pointer; opacity: 0.65; }
-.boolean-icon:hover { opacity: 1; }
+.boolean-icon { cursor: pointer; }
 </style>

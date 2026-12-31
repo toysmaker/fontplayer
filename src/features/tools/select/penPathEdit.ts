@@ -515,6 +515,36 @@ export function smoothAnchorAt(
 }
 
 /**
+ * 对齐选中的点：水平对齐（y 取平均，连成水平线）或垂直对齐（x 取平均，连成竖直线）。
+ * 选中点少于 2 个时返回原数组副本。
+ */
+export function alignPoints(
+  points: IPoint[],
+  uuids: Set<string>,
+  axis: 'horizontal' | 'vertical',
+): IPoint[] {
+  const selected = points.filter((p) => uuids.has(p.uuid))
+  if (selected.length < 2) return points.slice()
+
+  let sumX = 0
+  let sumY = 0
+  for (const p of selected) {
+    sumX += p.x
+    sumY += p.y
+  }
+  const avgX = sumX / selected.length
+  const avgY = sumY / selected.length
+
+  return points.map((p) => {
+    if (!uuids.has(p.uuid)) return p
+    if (axis === 'horizontal') {
+      return { ...p, y: roundToPrecision(avgY, 2) }
+    }
+    return { ...p, x: roundToPrecision(avgX, 2) }
+  })
+}
+
+/**
  * 按方向（+1 下一个 / -1 上一个）在锚点列表中循环切换
  * currentIdx 不在列表中时返回方向上的首个锚点索引
  */

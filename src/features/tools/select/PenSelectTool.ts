@@ -31,6 +31,7 @@ import {
   anchorControlIndices,
   nextAnchorIndex,
   smoothAnchorAt,
+  alignPoints,
 } from './penPathEdit'
 import type { PointXY, PathHit, SplitPoints } from './penPathEdit'
 import { setPenPathEditingActive, showPenContextMenu, hidePenContextMenu } from '../penEditStatus'
@@ -981,6 +982,24 @@ export class PenSelectTool extends BaseTool {
       return
     }
 
+    if (e.code === 'KeyH') {
+      // 水平对齐选中的多个点（连成水平线）
+      if (this.selectedPointUUIDs.size >= 2) {
+        e.preventDefault()
+        this.alignSelectedPoints('horizontal')
+      }
+      return
+    }
+
+    if (e.code === 'KeyV') {
+      // 垂直对齐选中的多个点（连成竖直线）
+      if (this.selectedPointUUIDs.size >= 2) {
+        e.preventDefault()
+        this.alignSelectedPoints('vertical')
+      }
+      return
+    }
+
     if (e.code === 'Delete' || e.code === 'Backspace') {
       // 仅当有选中锚点时删除锚点，并阻止事件冒泡到全局删除逻辑（EditorLayout 的 editor-delete），
       // 避免删除锚点的同时把整个组件也删掉；无选中锚点时交给全局逻辑删除组件
@@ -1322,6 +1341,15 @@ export class PenSelectTool extends BaseTool {
     const anchorIdx = editable.points.findIndex((p) => p.uuid === this.selectAnchor)
     if (anchorIdx < 0) return
     const next = smoothAnchorAt(editable.points, anchorIdx, editable.closePath, symmetric)
+    this.commitPoints(next, true)
+  }
+
+  /** 对齐选中的多个点：水平（y 取平均，连成水平线）或垂直（x 取平均，连成竖直线） */
+  alignSelectedPoints(axis: 'horizontal' | 'vertical'): void {
+    if (this.selectedPointUUIDs.size < 2) return
+    const editable = this.getEditablePoints()
+    if (!editable) return
+    const next = alignPoints(editable.points, this.selectedPointUUIDs, axis)
     this.commitPoints(next, true)
   }
 

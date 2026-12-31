@@ -22,6 +22,17 @@ function handleSmooth(symmetric: boolean): void {
   }
 }
 
+function handleAlign(axis: 'horizontal' | 'vertical'): void {
+  hidePenContextMenu()
+  try {
+    PenSelectTool.getInstance().alignSelectedPoints(axis)
+  } catch (err) {
+    if (import.meta.env.DEV) {
+      console.error('[PenContextMenu] align failed:', err)
+    }
+  }
+}
+
 function handleGlobalMouseDown(): void {
   if (penContextMenuState.value.visible) {
     hidePenContextMenu()
@@ -50,6 +61,13 @@ onUnmounted(() => {
     <div class="pen-context-menu-item" @click="handleSmooth(true)">
       {{ t('panels.paramsPanel.penContextMenu.symmetric') }}
     </div>
+    <div class="pen-context-menu-divider"></div>
+    <div class="pen-context-menu-item" @click="handleAlign('horizontal')">
+      {{ t('panels.paramsPanel.penContextMenu.alignHorizontal') }}
+    </div>
+    <div class="pen-context-menu-item" @click="handleAlign('vertical')">
+      {{ t('panels.paramsPanel.penContextMenu.alignVertical') }}
+    </div>
   </div>
 </template>
 
@@ -77,5 +95,11 @@ onUnmounted(() => {
 .pen-context-menu-item:hover {
   background: var(--primary-color, #3b82f6);
   color: #fff;
+}
+
+.pen-context-menu-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--dark-4, #1f232b);
 }
 </style>
