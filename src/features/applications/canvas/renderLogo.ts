@@ -218,14 +218,14 @@ export function renderGlyphBlock(
   if (!ctx) return canvas
 
   if (renderable.fillColors) {
-    // 彩色：按「填充单元 + 颜色」分组，同组轮廓合并为一个 path 统一 fill('nonzero')，
+    // 彩色：按颜色分组，同色轮廓合并为一个 path 统一 fill('nonzero')，
     // 反方向轮廓通过非零环绕规则形成镂空（与编辑界面一致）；逐轮廓单独填充会把镂空填实
     const groups: Array<{ color: string; contours: IContours }> = []
     const groupIndexByKey = new Map<string, number>()
     renderable.contours.forEach((contour, i) => {
       if (!contour.length) return
       const color = renderable.fillColors![i] ?? '#000'
-      const key = `${renderable.fillUnits?.[i] ?? ''}|${color}`
+      const key = color
       let groupIndex = groupIndexByKey.get(key)
       if (groupIndex === undefined) {
         groupIndex = groups.length

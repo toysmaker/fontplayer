@@ -109,6 +109,10 @@ const handleAlignVertical = createDebouncedHandler(() => {
   PenSelectTool.getInstance().alignSelectedPoints('vertical')
 }, 'PenEditPanel.alignVertical')
 
+const handleReversePath = createDebouncedHandler(() => {
+  PenSelectTool.getInstance().reverseSelectedPath()
+}, 'PenEditPanel.reversePath')
+
 // 是否处于钢笔编辑模式（决定操作按钮是否可点）
 const isPenEditMode = computed(() => {
   return !!(selectedComponent.value?.value as IPenComponent | undefined)?.editMode
@@ -226,6 +230,14 @@ const clearPenFillColor = () => handleChangeFillColor(null)
                 </span>
               </template>
               {{ t('panels.paramsPanel.editMode.symmetric') }} (Shift+S)
+            </n-tooltip>
+            <n-tooltip trigger="hover" placement="top">
+              <template #trigger>
+                <span class="edit-action-btn" :class="{ 'is-disabled': !isPenEditMode }" @click="isPenEditMode && handleReversePath()" @pointerup="isPenEditMode && handleReversePath()">
+                  <font-awesome-icon :icon="['fas', 'arrows-rotate']" />
+                </span>
+              </template>
+              {{ t('panels.paramsPanel.editMode.reversePath') }}
             </n-tooltip>
           </div>
         </n-form>

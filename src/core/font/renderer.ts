@@ -106,19 +106,15 @@ export class RenderEngine {
     }
 
     if (previewStyle === 'color') {
-      // 彩色模式：按「填充单元 + 颜色」分组，同一单元内同色的轮廓合并到一个 path 中
-      // 统一 fill('nonzero')。与编辑界面（CustomGlyph.render 彩色分支）一致：
-      // 多个子路径在同一 beginPath 内才能利用非零环绕规则产生镂空效果；
-      // 逐个轮廓单独填充会把镂空轮廓填实。不同单元的轮廓即使同色也独立填充，
-      // 避免把无法确认复用关系的组件误合并出洞。
-      // 未提供 fillUnits 时退化为按颜色分组（整个预览视为单一组件上下文，如字形列表）。
+      // 彩色模式：按颜色分组，同色轮廓合并到一个 path 中统一 fill('nonzero')，
+      // 符合非零环绕规则（同色反方向轮廓形成镂空），与黑色模式一致，不再按组件单元切分。
       const groups: Array<{ color: string; contours: IContours }> = []
       const groupIndexByKey = new Map<string, number>()
       for (let i = 0; i < contours.length; i++) {
         const contour = contours[i]
         if (!contour || !contour.length) continue
         const color = fillColors[i] || fillColor
-        const groupKey = `${fillUnits[i] || ''}|${color}`
+        const groupKey = color
         let groupIndex = groupIndexByKey.get(groupKey)
         if (groupIndex === undefined) {
           groupIndex = groups.length

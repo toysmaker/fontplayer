@@ -67,6 +67,7 @@ const panels = {
 				alignVertical: '垂直对齐',
 				smooth: '平滑（切线连续）',
 				symmetric: '对称平滑',
+				reversePath: '反转路径',
 			},
 			transformToCurve: {
 				title: '转换为钢笔路径',
@@ -670,6 +671,7 @@ const panels = {
 				alignVertical: 'Align Vertical',
 				smooth: 'Smooth (Tangent Continuous)',
 				symmetric: 'Symmetric Smooth',
+				reversePath: 'Reverse Path',
 			},
 			transformToCurve: {
 				title: 'Transform To Pen Curve',

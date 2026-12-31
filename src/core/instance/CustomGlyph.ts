@@ -246,6 +246,7 @@ export class CustomGlyph implements IInstance {
     scale: number = 1,
     fillColor: string = '#000',
     needsBeginPath: boolean = false,
+    skipFill: boolean = false,
   ): void {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
@@ -333,11 +334,16 @@ export class CustomGlyph implements IInstance {
         fill: false,
         forceUpdate: false,
         layerTint: fillColor,
+        // skipFill 时 glyph 内普通组件轮廓也并入外层 compound path（deferFill 不 fill）
+        deferFill: skipFill,
       })
     }
 
-    // 确保清除renderCanvas可能留下的路径状态
-    if (fontRenderStyle.value === 'color') {
+    // 清除 renderCanvas（嵌套渲染 glyph 内普通组件）可能残留的路径状态：
+    // black/line 模式下嵌套 renderCanvas 的 fill 不消费 path，若不 beginPath，
+    // 后续脚本组件的 compound fill('nonzero') 会把普通组件路径一并累计，导致 winding 错乱（变线框/不镂空）。
+    // skipFill 时需保留外层 compound path（脚本组件轮廓并入外层统一 fill），故不 beginPath。
+    if (!skipFill) {
       ctx.beginPath()
     }
     
@@ -360,7 +366,9 @@ export class CustomGlyph implements IInstance {
         if (import.meta.env.DEV) { console.log('[render] drawEditContour glyph=' + this._glyph.name + ' offset=(' + offset.x + ',' + offset.y + ')') }
         this.drawEditContour(ctx, component.contour as IContour, offset, scale)
       } else if (component.render) {
-        const hasOwnColor = fontRenderStyle.value === 'color' && !!component.fillColor
+        // skipFill（glyph 并入外层 compound path）时忽略脚本组件自身颜色，
+        // 统一按外层 glyphColor 参与同色合并，避免独立 fill 打断外层 path。
+        const hasOwnColor = !skipFill && fontRenderStyle.value === 'color' && !!component.fillColor
         if (hasOwnColor) {
           // 有自身颜色的组件：先把此前累积的无色组件路径按父字形色冲刷掉，
           // 否则无色组件会被错误填成下一个有色组件的颜色
@@ -394,7 +402,11 @@ export class CustomGlyph implements IInstance {
     } // !isGlyphSkeleton
 
     // 根据渲染样式填充
-    if (fontRenderStyle.value === 'black' || fill) {
+    if (skipFill) {
+      // 并入外层 compound path：脚本组件已在 component.render 内 stroke 描边，
+      // 这里只闭合子路径、不 fill，由外层 renderCanvas 统一 fill('nonzero') 实现跨组件镂空。
+      ctx.closePath()
+    } else if (fontRenderStyle.value === 'black' || fill) {
       if (import.meta.env.DEV) {
         console.log(`[CustomGlyph.render] fill("nonzero") for "${this._glyph.name}", _components: ${this._components.length}`)
       }
@@ -438,6 +450,7 @@ export class CustomGlyph implements IInstance {
     scale: number = 1,
     fillColor: string = '#000',
     needsBeginPath: boolean = false,
+    skipFill: boolean = false,
   ): void {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
@@ -485,10 +498,14 @@ export class CustomGlyph implements IInstance {
       fill: false,
       forceUpdate: true,
       layerTint: fillColor,
+      deferFill: skipFill,
     })
 
-    // 确保清除renderCanvas可能留下的路径状态
-    if (fontRenderStyle.value === 'color') {
+    // 清除 renderCanvas（嵌套渲染 glyph 内普通组件）可能残留的路径状态：
+    // black/line 模式下嵌套 renderCanvas 的 fill 不消费 path，若不 beginPath，
+    // 后续脚本组件的 compound fill('nonzero') 会把普通组件路径一并累计，导致 winding 错乱（变线框/不镂空）。
+    // skipFill 时需保留外层 compound path，故不 beginPath。
+    if (!skipFill) {
       ctx.beginPath()
     }
     
@@ -498,7 +515,9 @@ export class CustomGlyph implements IInstance {
       if (component._postProcessed && component.contour?.length) {
         this.drawEditContour(ctx, component.contour as IContour, offset, scale)
       } else if (component.render) {
-        const hasOwnColor = fontRenderStyle.value === 'color' && !!component.fillColor
+        // skipFill（glyph 并入外层 compound path）时忽略脚本组件自身颜色，
+        // 统一按外层 glyphColor 参与同色合并，避免独立 fill 打断外层 path。
+        const hasOwnColor = !skipFill && fontRenderStyle.value === 'color' && !!component.fillColor
         if (hasOwnColor) {
           // 先把此前累积的无色组件路径按父字形色冲刷掉，
           // 否则无色组件会被错误填成下一个有色组件的颜色
@@ -525,7 +544,10 @@ export class CustomGlyph implements IInstance {
     }
 
     // 根据渲染样式填充
-    if (fontRenderStyle.value === 'black' || fill) {
+    if (skipFill) {
+      // 并入外层 compound path：脚本组件已在 component.render 内 stroke，这里只闭合不 fill。
+      ctx.closePath()
+    } else if (fontRenderStyle.value === 'black' || fill) {
       ctx.fillStyle = '#000'
       ctx.fill("nonzero")
       ctx.closePath()
@@ -549,6 +571,7 @@ export class CustomGlyph implements IInstance {
     useSkeletonGrid: boolean = false,
     fillColor: string = '#000',
     needsBeginPath: boolean = false,
+    skipFill: boolean = false,
   ): void {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
@@ -599,10 +622,10 @@ export class CustomGlyph implements IInstance {
       // glyphSkeleton 类型跳过脚本组件渲染（骨架仅用于变形绑定笔组件）
       if (this._glyph.skeleton?.type !== 'glyphSkeleton') {
       if (fontRenderStyle.value === 'black' || fontRenderStyle.value === 'color' || fill) {
-        // Start fresh path after renderCanvas, then use component.render()
-        // (same as script/CustomGlyph) to avoid grid coord transforms breaking non-zero winding.
-        // component.render() does NOT call beginPath internally, so all sub-paths accumulate naturally.
-        if (fontRenderStyle.value === 'color') {
+        // renderCanvas(gridComps) 之后必须 beginPath 隔离残留路径（black/color 都要）：
+        // 嵌套 renderCanvas 的 fill 不消费 path，若不 beginPath 残留会混入下方脚本组件的 compound fill('nonzero')。
+        // skipFill 时需保留外层 compound path，故不 beginPath。
+        if (!skipFill) {
           ctx.beginPath()
         }
         const fillColorForComps = fontRenderStyle.value === 'black' ? '#000' : (fillColor || '#000')
@@ -612,7 +635,8 @@ export class CustomGlyph implements IInstance {
           if (component._postProcessed && component.contour?.length) {
             this.drawEditContour(ctx, component.contour as IContour, offset, scale)
           } else if (component.render) {
-            const hasOwnColor = fontRenderStyle.value === 'color' && !!component.fillColor
+            // skipFill（并入外层 compound path）时忽略脚本组件自身颜色，统一按外层颜色参与同色合并
+            const hasOwnColor = !skipFill && fontRenderStyle.value === 'color' && !!component.fillColor
             if (hasOwnColor) {
               // 先把此前累积的无色组件路径按父字形色冲刷掉
               ctx.fillStyle = fillColorForComps
@@ -664,7 +688,10 @@ export class CustomGlyph implements IInstance {
       }
     }
 
-    if (fontRenderStyle.value === 'black' || fill) {
+    if (skipFill) {
+      // 并入外层 compound path：脚本组件已 stroke，只闭合子路径不 fill，由外层统一 fill('nonzero')
+      ctx.closePath()
+    } else if (fontRenderStyle.value === 'black' || fill) {
       if (import.meta.env.DEV) {
         console.log(`[CG.render_grid] fill("nonzero") for "${this._glyph.name}", _components=${this._components.length}`)
         this._components.forEach((c: any, i: number) => {
@@ -678,9 +705,9 @@ export class CustomGlyph implements IInstance {
           }
         })
       }
-      //ctx.fillStyle = '#000'
-      //ctx.fill('nonzero')
-      //ctx.closePath()
+      ctx.fillStyle = '#000'
+      ctx.fill('nonzero')
+      ctx.closePath()
     } else if (fontRenderStyle.value === 'color') {
       ctx.fillStyle = fillColor || '#000'
       ctx.fill('nonzero')
@@ -716,6 +743,7 @@ export class CustomGlyph implements IInstance {
     useSkeletonGrid: boolean = false,
     fillColor: string = '#000',
     needsBeginPath: boolean = false,
+    skipFill: boolean = false,
   ): void {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
@@ -735,7 +763,9 @@ export class CustomGlyph implements IInstance {
       // glyphSkeleton 类型跳过脚本组件渲染
       if (this._glyph.skeleton?.type !== 'glyphSkeleton') {
       if (fontRenderStyle.value === 'black' || fontRenderStyle.value === 'color' || fill) {
-        if (fontRenderStyle.value === 'color') {
+        // renderCanvas 之后必须 beginPath 隔离残留路径（black/color 都要）；
+        // skipFill 时保留外层 compound path，故不 beginPath。
+        if (!skipFill) {
           ctx.beginPath()
         }
         const fillColorForComps = fontRenderStyle.value === 'black' ? '#000' : (fillColor || '#000')
@@ -743,7 +773,8 @@ export class CustomGlyph implements IInstance {
           if (component._postProcessed && component.contour?.length) {
             this.drawEditContour(ctx, component.contour as IContour, offset, scale)
           } else if (component.render_grid) {
-            const hasOwnColor = fontRenderStyle.value === 'color' && !!component.fillColor
+            // skipFill（并入外层 compound path）时忽略脚本组件自身颜色，统一按外层颜色参与同色合并
+            const hasOwnColor = !skipFill && fontRenderStyle.value === 'color' && !!component.fillColor
             if (hasOwnColor) {
               // 先把此前累积的无色组件路径按父字形色冲刷掉
               ctx.fillStyle = fillColorForComps
@@ -795,7 +826,10 @@ export class CustomGlyph implements IInstance {
       }
     }
 
-    if (fontRenderStyle.value === 'black' || fill) {
+    if (skipFill) {
+      // 并入外层 compound path：只闭合子路径不 fill，由外层统一 fill('nonzero')
+      ctx.closePath()
+    } else if (fontRenderStyle.value === 'black' || fill) {
       ctx.fillStyle = '#000'
       ctx.fill('nonzero')
       ctx.closePath()

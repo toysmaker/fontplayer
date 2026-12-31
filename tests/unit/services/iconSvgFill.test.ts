@@ -64,7 +64,7 @@ describe('contourGroupsToSvgPaths', () => {
     expect(paths[1].indexOf('<path')).toBeGreaterThan(-1)
   })
 
-  it('彩色：不同填充单元即使同色也不合并（避免无关组件误合并出洞）', () => {
+  it('彩色：同色轮廓合并为一条 path（非零环绕规则，忽略 fillUnit 区分）', () => {
     const paths = contourGroupsToSvgPaths(
       [ccwSquare(), ccwSquare()],
       [false, false],
@@ -72,10 +72,8 @@ describe('contourGroupsToSvgPaths', () => {
       ['comp-a', 'comp-b'],
       true,
     )
-    expect(paths).toHaveLength(2)
-    for (const p of paths) {
-      expect((p.match(/M \d+ \d+/g) || []).length).toBe(1)
-    }
+    expect(paths).toHaveLength(1)
+    expect((paths[0].match(/M \d+ \d+/g) || []).length).toBe(2)
   })
 
   it('黑白：所有非实心轮廓合并为一条黑色 path，实心轮廓最后单独绘制', () => {

@@ -40,6 +40,7 @@ import { faArchive } from '@fortawesome/free-solid-svg-icons/faArchive'
 import { faArrowsLeftRight } from '@fortawesome/free-solid-svg-icons/faArrowsLeftRight'
 import { faArrowsUpDown } from '@fortawesome/free-solid-svg-icons/faArrowsUpDown'
 import { faWaveSquare } from '@fortawesome/free-solid-svg-icons/faWaveSquare'
+import { faArrowsRotate } from '@fortawesome/free-solid-svg-icons/faArrowsRotate'
 import { faFile } from '@fortawesome/free-solid-svg-icons/faFile'
 import { faFileImport } from '@fortawesome/free-solid-svg-icons/faFileImport'
 import { faPencil } from '@fortawesome/free-solid-svg-icons/faPencil'
@@ -305,6 +306,7 @@ library.add(
   faBezierCurve,
   faArrowsUpDown,
   faWaveSquare,
+  faArrowsRotate,
 )
 
 app.use(pinia)

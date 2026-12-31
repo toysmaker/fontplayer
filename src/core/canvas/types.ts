@@ -43,4 +43,6 @@ export interface IRenderOptions {
    * 避免与 getComponentsBySkeleton 结果叠画。字符顶层 renderCanvas 必须为 false。
    */
   skipPrimitivesForSkeletonPreview?: boolean
+  /** 黑色模式下推迟最终 fill('nonzero')，保留累积 path 给后续（字形编辑界面合并外部组件与内部脚本组件） */
+  deferFill?: boolean
 }

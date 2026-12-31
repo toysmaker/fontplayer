@@ -221,6 +221,8 @@ export function renderCanvas(
     if (import.meta.env.DEV) { console.log(`[EditorCanvas.renderCanvas] ENTER components=${components.length} types=[${types}] fill=${options.fill} fontRenderStyle="${fontRenderStyle.value}"`) }
   }
   let currentPathStarted = false
+  // 彩色模式下当前累积 path 的颜色（用于同色轮廓合并、颜色变化时 flush）
+  let currentPathColor = ''
 
   if (fontRenderStyle.value !== 'color' && options.needsBeginPath) {
     ctx.beginPath()
@@ -329,13 +331,32 @@ export function renderCanvas(
 
     // 渲染字形组件
     if (component.type === 'glyph') {
-      // 如果有未完成的路径，先绘制它
-      if (currentPathStarted) {
+      const glyphValue = component.value as unknown as ICustomGlyph
+      const glyphColor = glyphInstanceDisplayFill(component as IComponent, glyphValue)
+      const isColor = fontRenderStyle.value === 'color'
+      // black/color 模式下 glyph 并入 compound path（跨组件镂空），不 flush；
+      // 描边模式仍独立渲染，先 flush 累积的普通组件路径。
+      const joinCompound = (fontRenderStyle.value === 'black' || isColor) && !options.fill
+
+      if (isColor) {
+        // 彩色模式：glyph 轮廓并入同色 path（同色合并，反方向镂空）
+        if (currentPathStarted && currentPathColor !== glyphColor) {
+          ctx.fillStyle = currentPathColor
+          ctx.fill('nonzero')
+          ctx.closePath()
+          ctx.beginPath()
+        }
+        if (!currentPathStarted) {
+          ctx.beginPath()
+          currentPathStarted = true
+        }
+        currentPathColor = glyphColor
+      }
+
+      if (!joinCompound && currentPathStarted) {
         flushAccumulatedPathBeforeDirectDraw(ctx, options, component)
         currentPathStarted = false
       }
-      
-      const glyphValue = component.value as unknown as ICustomGlyph
       
       // 执行字形脚本（如果需要）
       // 使用 component.uuid 作为实例 key，确保与 ScriptExecutor 使用相同的 key
@@ -482,17 +503,21 @@ export function renderCanvas(
       if (hasLayoutTransform) {
         if (options.forceUpdate) {
           if (import.meta.env.DEV) { console.log(`[EditorCanvas] calling render_grid_forceUpdate for "${glyphValue.name}"`) }
-          glyphInstance.render_grid_forceUpdate(canvas, true, { x: ox, y: oy }, false, scale, g, useSk, glyphTint)
+          glyphInstance.render_grid_forceUpdate(canvas, true, { x: ox, y: oy }, false, scale, g, useSk, glyphTint, false, joinCompound)
         } else {
           if (import.meta.env.DEV) { console.log(`[EditorCanvas] calling render_grid for "${glyphValue.name}"`) }
-          glyphInstance.render_grid(canvas, true, { x: ox, y: oy }, false, scale, g, useSk, glyphTint)
+          glyphInstance.render_grid(canvas, true, { x: ox, y: oy }, false, scale, g, useSk, glyphTint, false, joinCompound)
         }
       } else if (options.forceUpdate) {
         if (import.meta.env.DEV) { console.log(`[EditorCanvas] calling render_forceUpdate for "${glyphValue.name}"`) }
-        glyphInstance.render_forceUpdate(canvas, true, { x: ox, y: oy }, false, scale, glyphTint)
+        glyphInstance.render_forceUpdate(canvas, true, { x: ox, y: oy }, false, scale, glyphTint, false, joinCompound)
       } else {
         if (import.meta.env.DEV) { console.log(`[EditorCanvas] calling render for "${glyphValue.name}", hasLayoutTransform=${hasLayoutTransform} forceUpdate=${options.forceUpdate}`) }
-        glyphInstance.render(canvas, true, { x: ox, y: oy }, false, scale, glyphTint)
+        glyphInstance.render(canvas, true, { x: ox, y: oy }, false, scale, glyphTint, false, joinCompound)
+      }
+      if (joinCompound) {
+        // glyph 轮廓已并入 compound path，后续普通组件继续累积，最终统一 fill('nonzero')
+        currentPathStarted = true
       }
       continue
     }
@@ -524,8 +549,20 @@ export function renderCanvas(
       } = component.value as IPenComponent
       ctx.lineWidth = getStrokeWidth()
 
+      const eff = effectivePrimitiveFillColor(component, options)
       if (fontRenderStyle.value === 'color') {
-        ctx.beginPath()
+        // 彩色模式同色合并：颜色变化时先 flush 之前的累积 path，同色继续累积到同一 path
+        if (currentPathStarted && currentPathColor !== eff) {
+          ctx.fillStyle = currentPathColor
+          ctx.fill('nonzero')
+          ctx.closePath()
+          ctx.beginPath()
+        }
+        if (!currentPathStarted) {
+          ctx.beginPath()
+          currentPathStarted = true
+        }
+        currentPathColor = eff
       }
 
       // 钢笔 points 是字形绝对坐标：永远直接渲染，不用 getBound/transformPoints/rotate。
@@ -554,11 +591,9 @@ export function renderCanvas(
         }
       }
 
-      const eff = effectivePrimitiveFillColor(component, options)
       if (fontRenderStyle.value === 'color') {
-        ctx.fillStyle = eff
+        // 同色轮廓已在前面累积到 currentPathColor 的 path，这里只描边，最终统一 fill
         ctx.strokeStyle = eff
-        ctx.fill()
         ctx.stroke()
         ctx.setTransform(1, 0, 0, 1, 0, 0)
       } else if (fontRenderStyle.value !== 'black') {
@@ -587,6 +622,20 @@ export function renderCanvas(
         points,
       } = component.value as IPolygonComponent
       ctx.lineWidth = getStrokeWidth()
+      const effPoly = effectivePrimitiveFillColor(component, options)
+      if (fontRenderStyle.value === 'color') {
+        if (currentPathStarted && currentPathColor !== effPoly) {
+          ctx.fillStyle = currentPathColor
+          ctx.fill('nonzero')
+          ctx.closePath()
+          ctx.beginPath()
+        }
+        if (!currentPathStarted) {
+          ctx.beginPath()
+          currentPathStarted = true
+        }
+        currentPathColor = effPoly
+      }
       let _points = transformPoints(points, {
         x, y, w, h, rotation: 0, flipX, flipY,
       })
@@ -598,9 +647,6 @@ export function renderCanvas(
         })
       })
 
-      if (fontRenderStyle.value === 'color') {
-        ctx.beginPath()
-      }
       ctx.translate(mapCanvasX(options.offset?.x || 0), mapCanvasY(options.offset?.y || 0))
       ctx.translate(_x + _w / 2, _y + _h / 2)
       ctx.rotate(rotation * Math.PI / 180)
@@ -614,11 +660,9 @@ export function renderCanvas(
         ctx.closePath()
       }
 
-      const effPoly = effectivePrimitiveFillColor(component, options)
       if (fontRenderStyle.value === 'color') {
-        ctx.fillStyle = effPoly
+        // 同色轮廓已累积到 currentPathColor 的 path，这里只描边，最终统一 fill
         ctx.strokeStyle = effPoly
-        ctx.fill()
         ctx.stroke()
         ctx.setTransform(1, 0, 0, 1, 0, 0)
       } else if (fontRenderStyle.value !== 'black') {
@@ -649,8 +693,19 @@ export function renderCanvas(
       const centerY = _y + radiusY
       ctx.lineWidth = getStrokeWidth()
 
+      const effEll = effectivePrimitiveFillColor(component, options)
       if (fontRenderStyle.value === 'color') {
-        ctx.beginPath()
+        if (currentPathStarted && currentPathColor !== effEll) {
+          ctx.fillStyle = currentPathColor
+          ctx.fill('nonzero')
+          ctx.closePath()
+          ctx.beginPath()
+        }
+        if (!currentPathStarted) {
+          ctx.beginPath()
+          currentPathStarted = true
+        }
+        currentPathColor = effEll
       }
 
       ctx.translate(mapCanvasX(options.offset?.x || 0), mapCanvasY(options.offset?.y || 0))
@@ -661,11 +716,8 @@ export function renderCanvas(
       ctx.ellipse(centerX, centerY, radiusX, radiusY, 0, 0, 2 * Math.PI)
       ctx.closePath()
 
-      const effEll = effectivePrimitiveFillColor(component, options)
       if (fontRenderStyle.value === 'color') {
-        ctx.fillStyle = effEll
         ctx.strokeStyle = effEll
-        ctx.fill()
         ctx.stroke()
         ctx.setTransform(1, 0, 0, 1, 0, 0)
       } else if (fontRenderStyle.value !== 'black') {
@@ -696,8 +748,19 @@ export function renderCanvas(
       const rectY = _y
       ctx.lineWidth = getStrokeWidth()
 
+      const effRect = effectivePrimitiveFillColor(component, options)
       if (fontRenderStyle.value === 'color') {
-        ctx.beginPath()
+        if (currentPathStarted && currentPathColor !== effRect) {
+          ctx.fillStyle = currentPathColor
+          ctx.fill('nonzero')
+          ctx.closePath()
+          ctx.beginPath()
+        }
+        if (!currentPathStarted) {
+          ctx.beginPath()
+          currentPathStarted = true
+        }
+        currentPathColor = effRect
       }
 
       ctx.translate(mapCanvasX(options.offset?.x || 0), mapCanvasY(options.offset?.y || 0))
@@ -707,11 +770,8 @@ export function renderCanvas(
       ctx.rect(rectX, rectY, rectWidth, rectHeight)
       ctx.closePath()
 
-      const effRect = effectivePrimitiveFillColor(component, options)
       if (fontRenderStyle.value === 'color') {
-        ctx.fillStyle = effRect
         ctx.strokeStyle = effRect
-        ctx.fill()
         ctx.stroke()
         ctx.setTransform(1, 0, 0, 1, 0, 0)
       } else if (fontRenderStyle.value !== 'black') {
@@ -727,17 +787,22 @@ export function renderCanvas(
     }
   }
   
-  // 绘制最后的路径（与原工程 canvas.ts 一致：仅 black / fill 时 compound fill；轮廓由各组件已描边完成）
+  // 绘制最后的路径（black / fill 时 compound fill；彩色模式按颜色分组 fill）
   if (currentPathStarted && fontRenderStyle.value !== 'color') {
     ctx.closePath()
     ctx.strokeStyle = '#000'
-    if (fontRenderStyle.value === 'black' || options.fill) {
+    if ((fontRenderStyle.value === 'black' || options.fill) && !options.deferFill) {
       if (import.meta.env.DEV) {
         console.log(`[EditorCanvas.renderCanvas] compound fill("nonzero") — fontRenderStyle="${fontRenderStyle.value}" fill=${options.fill}`)
       }
       ctx.fillStyle = '#000'
       ctx.fill('nonzero')
     }
+  } else if (currentPathStarted && fontRenderStyle.value === 'color') {
+    // 彩色模式：flush 最后一个颜色的累积 path（同色轮廓已按 currentPathColor 分组合并）
+    ctx.fillStyle = currentPathColor
+    ctx.fill('nonzero')
+    ctx.closePath()
   }
 
   if (fontRenderStyle.value === 'black' && options.needsBeginPath) {
@@ -755,10 +820,11 @@ function renderGlyph(
   canvas: HTMLCanvasElement,
   renderBackground: boolean,
   fill: boolean,
-  useSkeletonGrid: boolean
+  useSkeletonGrid: boolean,
+  skipFill: boolean = false,
 ): void {
   // 调用字形实例的 render 方法
-  glyph.render(canvas, renderBackground, { x: 0, y: 0 }, fill, 1, '#000')
+  glyph.render(canvas, renderBackground, { x: 0, y: 0 }, fill, 1, '#000', false, skipFill)
 }
 
 /**
@@ -886,12 +952,16 @@ export function render(
         })
       }
       // 1. 先渲染外部组件（editingGlyph.value.components）
+      //    黑色模式下 deferFill：保留累积 path，与内部脚本组件合并后统一 fill('nonzero')，
+      //    使外部组件与脚本组件反方向轮廓按非零环绕规则镂空。
+      const glyphJoinCompound = fontRenderStyle.value === 'black'
       renderCanvas(options.components, canvas, {
         forceUpdate,
         fill: false,
         offset: { x: 0, y: 0 },
         scale: 1, // scale 保持为 1，坐标映射由 mapCanvasX/Y 处理
         needsBeginPath: true,
+        deferFill: glyphJoinCompound,
       })
       
       // 2. 然后渲染内部组件（字形实例的 _components，即脚本生成的组件）
@@ -1095,8 +1165,10 @@ export function render(
           if (ctx) {
             const scriptTint =
               (options.glyph as { fillColor?: string } | undefined)?.fillColor?.trim() || '#000'
-            // 确保清除之前可能留下的路径状态
-            ctx.beginPath()
+            // 确保清除之前可能留下的路径状态（glyphJoinCompound 时保留外部组件累积的 path）
+            if (!glyphJoinCompound) {
+              ctx.beginPath()
+            }
             
             // 调用每个内部组件的 render 方法
             glyphInstance._components.forEach((component: any, index: number) => {
@@ -1140,7 +1212,10 @@ export function render(
             })
             
             // 根据渲染样式填充（与 CustomGlyph.render 一致）
-            if (fontRenderStyle.value === 'black' || forceUpdate) {
+            if (glyphJoinCompound) {
+              // 外部组件(deferFill)与脚本组件已并入同一 path，此处只闭合，统一由外层 fill('nonzero')
+              ctx.closePath()
+            } else if (fontRenderStyle.value === 'black' || forceUpdate) {
               ctx.fillStyle = '#000'
               ctx.fill('nonzero')
               ctx.closePath()
@@ -1153,6 +1228,12 @@ export function render(
             }
             // 清除复合路径，避免路径残留到下次渲染（renderJoints/renderRefLines
             // 中的 beginPath 原本隐式清除了这里累积的路径，关闭显示后该清理缺失导致残影）
+            if (glyphJoinCompound) {
+              // 统一填充外部组件 + 脚本组件（黑色模式非零环绕）
+              ctx.fillStyle = '#000'
+              ctx.fill('nonzero')
+              ctx.closePath()
+            }
             ctx.beginPath()
           }
         } else {

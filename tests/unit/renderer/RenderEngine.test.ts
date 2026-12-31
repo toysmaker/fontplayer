@@ -80,16 +80,16 @@ describe('RenderEngine.renderPreview', () => {
     expect(ctx.fillCalls.map(c => c.style)).toEqual(['#f00', '#0f0'])
   })
 
-  it('彩色模式：不同单元即使同色也独立填充（无法确认复用关系，不合并）', () => {
+  it('彩色模式：同色轮廓合并填充（非零环绕规则，忽略 fillUnit 区分）', () => {
     const ctx = createMockCtx()
     renderWith(ctx, [square(10, 10, 20), square(40, 10, 20)], {
       previewStyle: 'color',
       fillColors: ['#f00', '#f00'],
       fillUnits: ['comp-a', 'comp-b'],
     })
-    expect(ctx.beginPath).toHaveBeenCalledTimes(2)
-    expect(ctx.fill).toHaveBeenCalledTimes(2)
-    expect(ctx.fillCalls.map(c => c.style)).toEqual(['#f00', '#f00'])
+    expect(ctx.beginPath).toHaveBeenCalledTimes(1)
+    expect(ctx.fill).toHaveBeenCalledTimes(1)
+    expect(ctx.fillCalls.map(c => c.style)).toEqual(['#f00'])
   })
 
   it('彩色模式：未提供 fillUnits 时退化为按颜色分组（字形列表场景）', () => {

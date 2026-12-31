@@ -80,7 +80,7 @@ export function contourGroupsToSvgPaths(
   const solidPaths: string[] = []
 
   if (hasColor) {
-    // 彩色：按 (fillUnit, color) 分组，保持首次出现顺序
+    // 彩色：按颜色分组，保持首次出现顺序（同色轮廓合并，符合非零环绕规则）
     const groups: Array<{ color: string; ds: string[] }> = []
     const groupIndexByKey = new Map<string, number>()
     for (let i = 0; i < contours.length; i++) {
@@ -88,7 +88,7 @@ export function contourGroupsToSvgPaths(
       const d = contourToPathData(contours[i])
       if (!d) continue
       const color = colorOf(i)
-      const key = `${fillUnits[i] || ''}|${color}`
+      const key = color
       let groupIndex = groupIndexByKey.get(key)
       if (groupIndex === undefined) {
         groupIndex = groups.length

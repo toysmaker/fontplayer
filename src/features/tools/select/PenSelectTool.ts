@@ -32,6 +32,7 @@ import {
   nextAnchorIndex,
   smoothAnchorAt,
   alignPoints,
+  reversePenPoints,
 } from './penPathEdit'
 import type { PointXY, PathHit, SplitPoints } from './penPathEdit'
 import { setPenPathEditingActive, showPenContextMenu, hidePenContextMenu } from '../penEditStatus'
@@ -1350,6 +1351,19 @@ export class PenSelectTool extends BaseTool {
     const editable = this.getEditablePoints()
     if (!editable) return
     const next = alignPoints(editable.points, this.selectedPointUUIDs, axis)
+    this.commitPoints(next, true)
+  }
+
+  /** 反转整个钢笔路径方向（不要求选中锚点）；反转后清空选中状态避免左右控制点错乱 */
+  reverseSelectedPath(): void {
+    const editable = this.getEditablePoints()
+    if (!editable) return
+    const next = reversePenPoints(editable.points, editable.closePath)
+    this.selectAnchor = ''
+    this.selectPenPoint = ''
+    this.hoverPenPoint = ''
+    this.controlFlag = 'none'
+    this.selectedPointUUIDs.clear()
     this.commitPoints(next, true)
   }
 

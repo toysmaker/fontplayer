@@ -346,10 +346,25 @@ export function removeAnchorAt(points: IPoint[], anchorIdx: number, closePath: b
       }
     }
   } else {
-    // 尾锚点 / 中间锚点：删除前接控制点 + 锚点 + 后继（悬空）控制点
-    if (anchorIdx - 1 >= 0 && points[anchorIdx - 1].type === 'control') toRemove.add(anchorIdx - 1)
-    toRemove.add(anchorIdx)
-    if (anchorIdx + 1 < len && points[anchorIdx + 1].type === 'control') toRemove.add(anchorIdx + 1)
+    // 闭合路径尾锚点（与首锚点重合）：其前接控制点是首锚点的左控制点，必须保留，
+    // 否则删除尾锚点会把首锚点的前控制点一并删掉。
+    const first = points[0]
+    const isClosingTail =
+      closePath &&
+      anchorIdx === lastAnchorIdx &&
+      Math.abs(points[anchorIdx].x - first.x) < 0.001 &&
+      Math.abs(points[anchorIdx].y - first.y) < 0.001
+
+    if (isClosingTail) {
+      // 闭合路径尾锚点（与首锚点重合）：只删尾锚点本身。
+      // 前后控制点都连接首锚点（前=首锚点左控制点，后=首锚点右控制点复制），必须保留。
+      toRemove.add(anchorIdx)
+    } else {
+      // 尾锚点 / 中间锚点：删除前接控制点 + 锚点 + 后继（悬空）控制点
+      if (anchorIdx - 1 >= 0 && points[anchorIdx - 1].type === 'control') toRemove.add(anchorIdx - 1)
+      toRemove.add(anchorIdx)
+      if (anchorIdx + 1 < len && points[anchorIdx + 1].type === 'control') toRemove.add(anchorIdx + 1)
+    }
   }
 
   let next = points.filter((_, i) => !toRemove.has(i))
@@ -542,6 +557,25 @@ export function alignPoints(
     }
     return { ...p, x: roundToPrecision(avgX, 2) }
   })
+}
+
+/**
+ * 反转钢笔路径方向：反转锚点顺序，左右控制点互换。
+ * 仅反转点顺序（保留点的 uuid），闭合路径反转后把开头悬空控制点移到末尾，保证首点为锚点。
+ */
+export function reversePenPoints(points: IPoint[], closePath: boolean): IPoint[] {
+  if (points.length < 4) return points.slice()
+
+  const reversed = points.slice().reverse()
+
+  // 闭合路径：反转后开头可能是悬空尾控制点，移到末尾，保证首点为锚点
+  if (closePath) {
+    while (reversed.length > 0 && reversed[0].type !== 'anchor') {
+      reversed.push(reversed.shift()!)
+    }
+  }
+
+  return reversed
 }
 
 /**
