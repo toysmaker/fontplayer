@@ -339,8 +339,15 @@ export function mergeClosingAnchor(points: IPoint[]): IPoint[] {
   if (points.length < 4) return points.slice()
   const a = points[points.length - 2]
   const cOut = points[points.length - 1]
+  const cIn = points[points.length - 3]
   if (a.type === 'anchor' && cOut.type === 'control') {
-    return points.slice(0, points.length - 2)
+    const merged = points.slice(0, points.length - 2)
+    // 入控制点 cIn 的 origin 原本指向被删的尾锚点，改为指向首锚点，
+    // 否则编辑模式下手柄连线（control → originAnchor）找不到锚点、显示不出来
+    if (cIn?.type === 'control' && merged.length > 0 && merged[0]?.type === 'anchor') {
+      merged[merged.length - 1] = { ...cIn, origin: merged[0].uuid }
+    }
+    return merged
   }
   return points.slice()
 }
