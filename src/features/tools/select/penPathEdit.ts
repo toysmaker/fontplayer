@@ -94,17 +94,33 @@ export function getPenSegments(points: IPoint[], closePath: boolean): PenPathSeg
   }
 
   if (closePath && lastEndIndex >= 0 && points.length > 0) {
-    segments.push({
-      type: 'line',
-      startIndex: lastEndIndex,
-      endIndex: 0,
-      c1Index: -1,
-      c2Index: -1,
-      p0: { x: points[lastEndIndex].x, y: points[lastEndIndex].y },
-      c1: { x: 0, y: 0 },
-      c2: { x: 0, y: 0 },
-      p3: { x: points[0].x, y: points[0].y },
-    })
+    if (points.length % 3 === 0) {
+      // 新布局（首尾已真正合并）：闭合段为贝塞尔（末尾两个控制点 → 首锚点）
+      segments.push({
+        type: 'bezier',
+        startIndex: lastEndIndex,
+        endIndex: 0,
+        c1Index: points.length - 2,
+        c2Index: points.length - 1,
+        p0: { x: points[lastEndIndex].x, y: points[lastEndIndex].y },
+        c1: { x: points[points.length - 2].x, y: points[points.length - 2].y },
+        c2: { x: points[points.length - 1].x, y: points[points.length - 1].y },
+        p3: { x: points[0].x, y: points[0].y },
+      })
+    } else {
+      // 旧布局（首尾两个重合锚点）：闭合段为直线
+      segments.push({
+        type: 'line',
+        startIndex: lastEndIndex,
+        endIndex: 0,
+        c1Index: -1,
+        c2Index: -1,
+        p0: { x: points[lastEndIndex].x, y: points[lastEndIndex].y },
+        c1: { x: 0, y: 0 },
+        c2: { x: 0, y: 0 },
+        p3: { x: points[0].x, y: points[0].y },
+      })
+    }
   }
 
   return segments
@@ -314,6 +330,22 @@ export function insertClosingLineSplit(
 }
 
 /**
+ * 闭合钢笔路径：把首尾两个重合锚点合并为单一闭合锚点（真正合并，而非靠同步模拟）。
+ * 闭合时 points 末尾应为 [..., cIn, a(==首锚点), cOut(悬空)]，
+ * 删除尾锚点与悬空右控制点，入控制点 cIn 保留为首锚点的左控制点（数组末尾）。
+ * 合并后闭合段由「最后一个锚点的右控制点 + 末尾入控制点 → 首锚点」绘制（见渲染/轮廓生成）。
+ */
+export function mergeClosingAnchor(points: IPoint[]): IPoint[] {
+  if (points.length < 4) return points.slice()
+  const a = points[points.length - 2]
+  const cOut = points[points.length - 1]
+  if (a.type === 'anchor' && cOut.type === 'control') {
+    return points.slice(0, points.length - 2)
+  }
+  return points.slice()
+}
+
+/**
  * 删除锚点（连同其相邻控制点），保证结果数组布局合法。
  * - 首锚点：删除整个首段（锚点 + 后续两个控制点）；闭合路径同时删除与之重合的收尾结构
  * - 尾锚点：删除其前接控制点 + 锚点 + 悬空收尾控制点
@@ -331,11 +363,17 @@ export function removeAnchorAt(points: IPoint[], anchorIdx: number, closePath: b
   if (lastAnchorIdx === -1) return null
 
   const toRemove = new Set<number>()
+  // 新布局（首尾已真正合并）：closePath 且末尾是两个控制点（长度 % 3 === 0）
+  const isMerged = closePath && len % 3 === 0 && len >= 4
 
   if (anchorIdx === 0) {
     // 删除首锚点：首段整体删除
     for (let i = 0; i <= 2 && i < len; i++) toRemove.add(i)
-    if (closePath && lastAnchorIdx > 0) {
+    if (isMerged) {
+      // 新布局：末尾两个控制点（闭合段）一并删除
+      toRemove.add(len - 1)
+      toRemove.add(len - 2)
+    } else if (closePath && lastAnchorIdx > 0) {
       const first = points[0]
       const last = points[lastAnchorIdx]
       // 收尾锚点与首锚点重合 → 一并删除收尾结构
@@ -345,9 +383,22 @@ export function removeAnchorAt(points: IPoint[], anchorIdx: number, closePath: b
         if (lastAnchorIdx + 1 < len && points[lastAnchorIdx + 1].type === 'control') toRemove.add(lastAnchorIdx + 1)
       }
     }
+  } else if (isMerged) {
+    if (anchorIdx === lastAnchorIdx) {
+      // 新布局尾锚点：删前接控制点 + 锚点 + 后继控制点 + 末尾闭合控制点
+      if (anchorIdx - 1 >= 0 && points[anchorIdx - 1].type === 'control') toRemove.add(anchorIdx - 1)
+      toRemove.add(anchorIdx)
+      if (anchorIdx + 1 < len && points[anchorIdx + 1].type === 'control') toRemove.add(anchorIdx + 1)
+      toRemove.add(len - 1)
+    } else {
+      // 新布局中间锚点：删前接控制点 + 锚点 + 后继控制点
+      if (anchorIdx - 1 >= 0 && points[anchorIdx - 1].type === 'control') toRemove.add(anchorIdx - 1)
+      toRemove.add(anchorIdx)
+      if (anchorIdx + 1 < len && points[anchorIdx + 1].type === 'control') toRemove.add(anchorIdx + 1)
+    }
   } else {
-    // 闭合路径尾锚点（与首锚点重合）：其前接控制点是首锚点的左控制点，必须保留，
-    // 否则删除尾锚点会把首锚点的前控制点一并删掉。
+    // 旧布局（首尾两个重合锚点）
+    // 闭合路径尾锚点（与首锚点重合）：其前接控制点是首锚点的左控制点，必须保留
     const first = points[0]
     const isClosingTail =
       closePath &&
@@ -449,8 +500,12 @@ export function anchorControlIndices(points: IPoint[], anchorIdx: number, closeP
     const coincidesWithFirst = (p: IPoint | undefined) =>
       !!p && Math.abs(p.x - first.x) < 0.001 && Math.abs(p.y - first.y) < 0.001
     if (anchorIdx === 0 && left === -1) {
+      // 新布局（首尾已真正合并）: 末尾两个控制点，左控制点 = 最后控制点
+      if (len >= 4 && points[len - 2]?.type === 'control' && points[len - 1]?.type === 'control') {
+        left = len - 1
+      }
       // 布局3: 显式收尾贝塞尔 [..., cIn0, a0dup] 中 a0 的左控制点
-      if (len >= 2 && points[len - 1]?.type === 'anchor' && points[len - 2]?.type === 'control' && coincidesWithFirst(points[len - 1])) {
+      else if (len >= 2 && points[len - 1]?.type === 'anchor' && points[len - 2]?.type === 'control' && coincidesWithFirst(points[len - 1])) {
         left = len - 2
       }
       // 布局1/2: 尾部锚点与首锚点重合, 其入控制点位于 len-3

@@ -587,6 +587,15 @@ export function renderCanvas(
           }
         }
         if (closePath) {
+          // 新布局（首尾已真正合并）：原始 points 末尾两个控制点构成闭合段，画贝塞尔回首锚点
+          const rawLen = points.length
+          if (rawLen >= 4 && points[rawLen - 2]?.type === 'control' && points[rawLen - 1]?.type === 'control') {
+            const c1 = _points[_points.length - 2]
+            const c2 = _points[_points.length - 1]
+            if (c1 && c2) {
+              ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, _points[0].x, _points[0].y)
+            }
+          }
           ctx.closePath()
         }
       }

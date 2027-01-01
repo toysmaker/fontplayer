@@ -117,6 +117,23 @@ describe('contour utils', () => {
       const contour = genPenContour(points)
       expect(contour.length).toBe(0)
     })
+
+    it('闭合路径（新布局，首尾已合并）应生成闭合贝塞尔段：末尾两个控制点 → 首锚点', () => {
+      const points = [
+        { x: 0, y: 0 },   // a0
+        { x: 10, y: 0 },  // cOut0
+        { x: -10, y: 0 }, // cIn1
+        { x: 50, y: 50 }, // a1
+        { x: 60, y: 50 }, // cOut1
+        { x: 10, y: 10 }, // cIn2 (a0 左控制点)
+      ]
+      const contour = genPenContour(points, false, false, true)
+      expect(contour.length).toBe(2) // 段 a0→a1 + 闭合段 a1→a0
+      expect(contour[1].start).toEqual({ x: 50, y: 50 }) // a1
+      expect(contour[1].end).toEqual({ x: 0, y: 0 })     // a0
+      expect(contour[1].control1).toEqual({ x: 60, y: 50 }) // cOut1
+      expect(contour[1].control2).toEqual({ x: 10, y: 10 }) // cIn2
+    })
   })
 
   describe('genPolygonContour', () => {

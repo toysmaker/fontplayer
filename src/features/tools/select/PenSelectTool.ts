@@ -705,23 +705,25 @@ export class PenSelectTool extends BaseTool {
           }
         })
         // 闭合路径首尾重合锚点同步（避免只移动一端导致首尾脱开）
+        // 尾锚点位置随布局不同：布局1/2 悬空控制点在后 → 尾锚点在 len-2；布局3 显式收尾 → 尾锚点在 len-1
         if (closePath && _points.length >= 2) {
           const first = _points[0]
-          const last = _points[_points.length - 1]
-          const coincide =
-            first.type === 'anchor' &&
-            last.type === 'anchor' &&
-            Math.abs(first.x - last.x) < 0.001 &&
-            Math.abs(first.y - last.y) < 0.001
-          if (coincide) {
-            const firstMoved = movedUUIDs.has(first.uuid)
-            const lastMoved = movedUUIDs.has(last.uuid)
-            if (firstMoved && !lastMoved) {
-              last.x = first.x
-              last.y = first.y
-            } else if (lastMoved && !firstMoved) {
-              first.x = last.x
-              first.y = last.y
+          const firstMoved = movedUUIDs.has(first.uuid)
+          for (let i = _points.length - 1; i >= _points.length - 2 && i >= 1; i--) {
+            const tail = _points[i]
+            if (tail.type !== 'anchor') continue
+            const coincide =
+              first.type === 'anchor' &&
+              Math.abs(first.x - tail.x) < 0.001 &&
+              Math.abs(first.y - tail.y) < 0.001
+            if (!coincide) continue
+            const tailMoved = movedUUIDs.has(tail.uuid)
+            if (firstMoved && !tailMoved) {
+              tail.x = first.x
+              tail.y = first.y
+            } else if (tailMoved && !firstMoved) {
+              first.x = tail.x
+              first.y = tail.y
             }
           }
         }

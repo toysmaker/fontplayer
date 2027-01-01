@@ -18,6 +18,7 @@ import type { IPoint } from '@/core/script/types'
 import * as R from 'ramda'
 import { getStrokeWidth } from '@/utils/canvas-utils'
 import { roundToPrecision } from '@/utils/number'
+import { mergeClosingAnchor } from '../select/penPathEdit'
 
 /**
  * 钢笔工具单例
@@ -386,6 +387,10 @@ export class PenTool extends BaseTool {
     fillColor: string = '',
     strokeColor: string = '#000'
   ): IComponent {
+    // 闭合路径：合并首尾锚点为单一闭合锚点（删除尾锚点与悬空控制点，入控制点并入首锚点作为左控制点）
+    if (closePath) {
+      points = mergeClosingAnchor(points)
+    }
     const projectStore = useProjectStore()
     const _rawBound = getBound(
       points.reduce((arr: Array<{ x: number; y: number }>, point: IPoint) => {
@@ -417,7 +422,7 @@ export class PenTool extends BaseTool {
     // 钢笔 points 是字形绝对坐标：直接使用，不经过包围盒（w/h 缩放）
     const transformed_points = points.map((point) => ({ x: point.x, y: point.y }))
     const contour_points = formatPoints(transformed_points, options, 1)
-    const contour = genPenContour(contour_points)
+    const contour = genPenContour(contour_points, false, false, closePath)
 
     const scale = 100 / (options.unitsPerEm as number)
     const preview_points = transformed_points.map((point) => {
@@ -426,7 +431,7 @@ export class PenTool extends BaseTool {
         y: point.y * scale,
       })
     })
-    const preview_contour = genPenContour(preview_points, 'none')
+    const preview_contour = genPenContour(preview_points, 'none', false, closePath)
 
     return {
       uuid: genUUID(),

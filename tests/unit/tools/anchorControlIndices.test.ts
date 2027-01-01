@@ -52,6 +52,20 @@ describe('anchorControlIndices 闭合路径首锚点入控制点 (布局1/2/3)',
     expect(right).toBe(1) // cOut0
   })
 
+  it('新布局（首尾已真正合并）: [a0, cOut0, cIn1, a1, cOut1, cIn2] → left = len-1', () => {
+    const points = [
+      pt('anchor', 0, 0), // a0
+      pt('control', 10, 0), // cOut0
+      pt('control', -10, 0), // cIn1
+      pt('anchor', 50, 50), // a1
+      pt('control', 60, 50), // cOut1
+      pt('control', 10, 10), // cIn2 (a0 的左控制点)
+    ]
+    const { left, right } = anchorControlIndices(points, 0, true)
+    expect(left).toBe(5) // cIn2
+    expect(right).toBe(1) // cOut0
+  })
+
   it('末尾重合锚点与首锚点共享右控制点 (镜像方向)', () => {
     const points = [
       pt('anchor', 0, 0), // a0

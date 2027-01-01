@@ -96,7 +96,7 @@ export class ContourConverter {
             const penValue = value as IPenComponent
             // 钢笔 points 是字形绝对坐标：直接 + offset，不经过包围盒（w/h 缩放）
             let pts = (penValue.points as any[]).map((p) => translate({ x: p.x, y: p.y }, offset))
-            if (pts.length >= 4) contours.push(genPenContour(pts, true))
+            if (pts.length >= 4) contours.push(genPenContour(pts, true, false, !!penValue.closePath))
             break
           }
           case 'polygon': {
@@ -148,7 +148,7 @@ export class ContourConverter {
             if (scriptComp.type === 'glyph-pen' && scriptComp.points?.length >= 4) {
               let pts = transformPoints(scriptComp.points, t)
               pts = pts.map((p) => translate(p, offset))
-              contours.push(genPenContour(pts, true))
+              contours.push(genPenContour(pts, true, false, !!scriptComp.isClosed))
             } else if (scriptComp.type === 'glyph-polygon' && scriptComp.points?.length >= 2) {
               let pts = transformPoints(scriptComp.points, t)
               pts = pts.map((p) => translate(p, offset))
@@ -896,7 +896,7 @@ export class ContourConverter {
 
       // 生成轮廓和预览
       const contour_points = formatPoints(formattedPoints, options, 1)
-      const contour = genPenContour(contour_points)
+      const contour = genPenContour(contour_points, false, false, closePath)
 
       const scale = 100 / options.unitsPerEm
       const preview_points = formattedPoints.map((point: any) => ({
@@ -904,7 +904,7 @@ export class ContourConverter {
         x: point.x * scale,
         y: point.y * scale,
       }))
-      const preview_contour = genPenContour(preview_points, 'none')
+      const preview_contour = genPenContour(preview_points, 'none', false, closePath)
 
       return {
         uuid: genUUID(),

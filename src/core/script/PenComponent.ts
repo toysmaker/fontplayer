@@ -356,7 +356,7 @@ class PenComponent {
 			options.advanceWidth = selectedFile.value?.fontSettings.unitsPerEm || 1000
 		}
 		const contour_points = formatPoints(points, options, 1)
-		const contour = genPenContour(contour_points)
+		const contour = genPenContour(contour_points, false, false, this.isClosed)
 	
 		const scale = 100 / (options.unitsPerEm as number)
 		const preview_points = points.map((point) => {
@@ -365,7 +365,7 @@ class PenComponent {
 				y: point.y * scale,
 			})
 		})
-		const preview_contour = genPenContour(preview_points, 'none')
+		const preview_contour = genPenContour(preview_points, 'none', false, this.isClosed)
 
 		this.contour = contour as any
 		this.preview = preview_contour as any
@@ -374,7 +374,7 @@ class PenComponent {
 
 	public updateData2 = () => {
 		const points = this.points
-		const contour = genPenContour(points)
+		const contour = genPenContour(points, false, false, this.isClosed)
 		this.contour2 = contour as any
 	}
 }

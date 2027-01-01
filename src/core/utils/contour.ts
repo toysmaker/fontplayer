@@ -65,7 +65,8 @@ function applyRound(v: number, mode: boolean | 'none'): number {
 export function genPenContour(
   points: Array<IPoint>,
   useRound: boolean | 'none' = false,
-  fill: boolean = false
+  fill: boolean = false,
+  closePath: boolean = false,
 ): IContour {
   const contour: IContour = []
   for (let i = 0; i < points.length - 1; i += 3) {
@@ -76,6 +77,17 @@ export function genPenContour(
       end:    { x: applyRound(points[i + 3].x, useRound), y: applyRound(points[i + 3].y, useRound) },
       control1: { x: applyRound(points[i + 1].x, useRound), y: applyRound(points[i + 1].y, useRound) },
       control2: { x: applyRound(points[i + 2].x, useRound), y: applyRound(points[i + 2].y, useRound) },
+    })
+  }
+  // 新布局（首尾已真正合并）：closePath 且末尾是两个控制点（长度 % 3 === 0），
+  // 闭合段由「最后一个锚点 + 末尾两个控制点 → 首锚点」构成
+  if (closePath && points.length >= 4 && points.length % 3 === 0) {
+    contour.push({
+      type: PathType.CUBIC_BEZIER,
+      start:  { x: applyRound(points[points.length - 3].x, useRound), y: applyRound(points[points.length - 3].y, useRound) },
+      end:    { x: applyRound(points[0].x, useRound),               y: applyRound(points[0].y, useRound) },
+      control1: { x: applyRound(points[points.length - 2].x, useRound), y: applyRound(points[points.length - 2].y, useRound) },
+      control2: { x: applyRound(points[points.length - 1].x, useRound), y: applyRound(points[points.length - 1].y, useRound) },
     })
   }
   return contour
